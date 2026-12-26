@@ -1,0 +1,46 @@
+package io.quickpitch.android
+
+import android.Manifest
+import android.app.Application
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import io.quickpitch.app.App
+import io.quickpitch.app.AppState
+import io.quickpitch.app.PermissionGate
+import io.quickpitch.app.androidPlatform
+import io.quickpitch.core.Theme
+import kotlinx.coroutines.MainScope
+
+/** Holds the app's state, so a pitch survives rotation and theme changes. */
+class QuickPitchApplication : Application() {
+    val permission = PermissionGate()
+    val state by lazy { AppState(androidPlatform(this, permission), MainScope()) }
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val app = application as QuickPitchApplication
+        val request = registerForActivityResult(ActivityResultContracts.RequestPermission(), app.permission::answer)
+        app.permission.ask = { request.launch(Manifest.permission.RECORD_AUDIO) }
+        setContent {
+            val settings by app.state.library.settings.collectAsState()
+            val dark = if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
+            // Status bar icons must follow the app's own theme, which can differ from the system's.
+            LaunchedEffect(dark) {
+                val clear = android.graphics.Color.TRANSPARENT
+                val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)
+                enableEdgeToEdge(style, style)
+            }
+            App(app.state)
+        }
+    }
+}

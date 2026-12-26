@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The Kotlin Multiplatform app and its build output.
+    "kmp/**",
   ]),
 ]);
 
