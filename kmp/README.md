@@ -13,6 +13,12 @@ Practise pitching out loud and get feedback on every take. One codebase for Andr
 
 Speech recognition, scoring and storage all happen on the device. Gemini feedback is optional: paste your own key in Settings, and only the transcript is sent, only when you ask.
 
+## Spout
+
+The mascot is a jug, because it is a pitcher. Its juice always means something: thinking time left before a quick pitch, speaking time left on stage, and your score afterwards. It dresses for each mode, moves with your voice, dozes when you pause and worries in the last ten seconds.
+
+Spout is drawn in code, in `app/src/commonMain/kotlin/io/quickpitch/app/ui/Spout.kt`, so there are no image files to export. `Scenes.kt` next to it holds the poster for each mode, and `Theme.kt` holds the colours.
+
 ## Run it
 
 Needs JDK 17 or newer. Android also needs the Android SDK.
@@ -30,6 +36,28 @@ On Windows, use `gradlew.bat`.
 
 Judge smoothness on the release build. Android debug builds of any Compose app are much slower.
 
+## Releases
+
+Every push to `main` that changes the app runs the tests, builds the APK and publishes it as a new release. The latest one is always at [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest). The workflow is `.github/workflows/android-release.yml`, and you can also start it by hand from the Actions tab.
+
+### Set up the signing key once
+
+Android only installs an update that has the same key as the version already on the phone. Until you add a key, each release gets a temporary one, so people have to uninstall before they can move to the next version.
+
+1. Create the key, and choose a password when it asks. Run this outside the repo folder.
+
+   ```
+   keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias quickpitch -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Quick Pitch"
+   ```
+
+2. Turn the file into text.
+   - Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\release.jks")) | Set-Clipboard`
+   - macOS: `base64 -i release.jks | pbcopy`
+   - Linux: `base64 -w0 release.jks`
+3. On GitHub, open Settings, then Secrets and variables, then Actions. Add two repository secrets: `ANDROID_KEYSTORE` with that text, and `ANDROID_KEYSTORE_PASSWORD` with the password.
+
+Back up `release.jks` and its password somewhere private. Never commit them. If you lose them, nobody can update their installed app.
+
 ## Layout
 
 | Folder | Contents |
@@ -40,7 +68,7 @@ Judge smoothness on the release build. Android debug builds of any Compose app a
 
 The speech model is `../public/model.tar.gz`, the file the original web app uses. The build bundles it from there, so keep it if you remove the Next.js app.
 
-To add a mode, add an entry to `core/src/commonMain/kotlin/io/quickpitch/core/Modes.kt`. Everything else picks it up.
+To add a mode, add an entry to `core/src/commonMain/kotlin/io/quickpitch/core/Modes.kt`. Everything else picks it up. To give it its own look, add a colour to `skins`, an outfit in `outfitOf`, and a scene and small icon in `Scenes.kt`.
 
 ## Limits
 
@@ -48,4 +76,4 @@ To add a mode, add an entry to `core/src/commonMain/kotlin/io/quickpitch/core/Mo
 - Structure is judged by listening for typical phrases, so an unusual wording can be missed.
 - The recogniser drops some "um"s, so treat the filler count as a minimum.
 - Slides show their text and notes, not their pictures.
-- Before publishing to Google Play, replace the debug signing key in `androidApp/build.gradle.kts`.
+- Google Play takes an app bundle, not an APK. Build one with `./gradlew :androidApp:bundleRelease`.

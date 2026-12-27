@@ -2,6 +2,8 @@
 
 The Kotlin Multiplatform app (Android, desktop and web) is in [`kmp`](kmp/README.md). The original Next.js version is in this folder.
 
+**[Download the Android app](https://github.com/JasperRosales/quick-pitch.io/releases/latest)**
+
 ## Next.js version
 
 This is a Next.js template with shadcn/ui.

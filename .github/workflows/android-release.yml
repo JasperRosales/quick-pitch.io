@@ -1,0 +1,102 @@
+name: Android release
+
+# Every change to the app on main is tested, built and published as a new release.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "kmp/**"
+      - "!kmp/**/*.md"
+      - "public/model.tar.gz"
+      - ".github/workflows/android-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so releases come out in order.
+concurrency: android-release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Accept the Android SDK licences
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+
+      - name: Read the release key
+        id: key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+        run: |
+          if [ -z "$KEYSTORE" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::No ANDROID_KEYSTORE secret, so this APK gets a temporary key and can't update an installed copy. See kmp/README.md."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE" | base64 --decode --ignore-garbage > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Test and build
+        working-directory: kmp
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ./gradlew --no-daemon --continue :core:jvmTest :app:jvmTest :androidApp:assembleRelease "-PbuildNumber=$BUILD_NUMBER"
+
+      - name: Collect the APK
+        run: |
+          mkdir dist
+          cp kmp/androidApp/build/outputs/apk/release/androidApp-release.apk dist/quick-pitch.apk
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quick-pitch-apk
+          path: dist/quick-pitch.apk
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: quick-pitch-apk
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v1.0.${{ github.run_number }}
+          SIGNED: ${{ needs.build.outputs.signed }}
+        run: |
+          {
+            echo "Download **quick-pitch.apk** below and open it on an Android phone (Android 7 or newer). Your phone will ask you to allow installs from your browser."
+            if [ "$SIGNED" != "true" ]; then
+              echo
+              echo "This build has a temporary signing key. To move to another version, uninstall this one first, which deletes the pitches saved in it."
+            fi
+          } > notes.md
+          # Running the same build again replaces its file.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" quick-pitch.apk --clobber
+          else
+            gh release create "$TAG" quick-pitch.apk --target "$GITHUB_SHA" --title "Quick Pitch ${TAG#v}" --notes-file notes.md --generate-notes
+          fi

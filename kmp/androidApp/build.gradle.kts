@@ -20,6 +20,10 @@ val bundleSpeechModel = tasks.register<BundleSpeechModel>("bundleSpeechModel") {
     model.set(rootDir.resolve("../public/model.tar.gz"))
 }
 
+// The build server passes both of these in. A local build is version 1.0.0 with the debug key.
+val buildNumber = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 0
+val releaseKey = providers.environmentVariable("ANDROID_KEYSTORE_FILE").orNull
+
 android {
     namespace = "io.quickpitch.android"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -28,17 +32,25 @@ android {
         applicationId = "io.quickpitch"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = maxOf(1, buildNumber)
+        versionName = "1.0.$buildNumber"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    }
+    signingConfigs {
+        if (releaseKey != null) create("release") {
+            storeFile = file(releaseKey)
+            storePassword = providers.environmentVariable("ANDROID_KEYSTORE_PASSWORD").orNull
+            keyAlias = "quickpitch"
+            keyPassword = storePassword
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Lets a release build be installed for testing. Replace with your own key before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without the release key, the debug key still gives you an APK you can install for testing.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

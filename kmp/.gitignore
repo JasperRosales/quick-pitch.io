@@ -6,3 +6,5 @@ local.properties
 *.iml
 kotlin-js-store/
 !gradle/wrapper/gradle-wrapper.jar
+*.jks
+*.keystore
