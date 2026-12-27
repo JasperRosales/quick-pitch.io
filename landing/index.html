@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <title>Quick Pitch</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Practice pitching out loud on your Android phone. Get a random topic, a score, and the one thing to fix next. Free, with no account and no ads.">
+<meta name="description" content="Practice pitching out loud on your phone. Get a random topic, a score, and the one thing to fix next. Free, with no account and no ads.">
 <meta name="theme-color" content="#ffc93c">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Quick Pitch: practice pitching, out loud">
-<meta property="og:description" content="Get a random topic, pitch it out loud, and find out what to fix next. Free for Android.">
+<meta property="og:description" content="Get a random topic, pitch it out loud, and find out what to fix next. Free for Android and iPhone.">
 <meta property="og:url" content="https://quick-pitch-io.netlify.app/">
 <meta property="og:image" content="https://quick-pitch-io.netlify.app/assets/banner.png">
 <meta property="og:image:width" content="1024">
@@ -35,6 +35,7 @@ a{color:inherit}
 .get{display:inline-flex;align-items:center;gap:12px;min-height:60px;padding:16px 28px;border-radius:18px;background:var(--ink);color:#fff;font-weight:600;text-decoration:none;transition:transform .18s cubic-bezier(.2,.9,.3,1.4)}
 .get:hover{transform:translateY(-2px)}.get:active{transform:scale(.97)}
 .get svg{width:22px;flex:none}
+.second{background:none;color:var(--ink);box-shadow:inset 0 0 0 3px var(--ink)}
 
 .hero{position:relative;padding-bottom:28px;background:var(--sun);overflow:hidden}
 .hero .in{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);min-height:calc(min(100svh,820px) - 28px);column-gap:32px}
@@ -64,10 +65,15 @@ ol b{font:900 20px/1.35 Merriweather,Georgia,serif}
 .wall img{display:block;width:100%;height:auto}
 
 .end{background:var(--cobalt);color:#fff;padding-block:clamp(56px,8vw,112px)}
-.end .in{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(36px,6vw,88px);align-items:center}
+.end .in{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(48px,6vw,80px)}
+.end .in>:first-child{align-self:center}
+.lead{margin-top:20px;font-size:18px}
+.phone{display:flex;flex-direction:column;align-items:flex-start;scroll-margin-top:32px}
+.phone h3{margin:0;font:900 28px/1.2 Merriweather,Georgia,serif}
+.phone ol{margin-top:28px}
 .end .get{background:var(--sun);color:var(--ink);margin-top:36px}
 .end .note{margin-top:16px;font-size:14px}
-.qr{background:var(--cream);color:var(--ink);border-radius:28px;padding:28px;width:272px;text-align:center;font-size:14px}
+.qr{justify-self:end;background:var(--cream);color:var(--ink);border-radius:28px;padding:28px;width:272px;text-align:center;font-size:14px}
 .qr svg{display:block;width:100%;margin-bottom:16px}
 /* The space below clears the badge Netlify adds to free sites. */
 footer{color:#cfc5bf;font-size:14px;padding-block:28px 84px}
@@ -106,6 +112,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-betwee
       <h1>Practice pitching, out loud</h1>
       <p>Quick Pitch throws you a random topic, listens while you talk, and tells you the one thing to fix next.</p>
       <a class="get" href="https://github.com/JasperRosales/quick-pitch.io/releases/latest/download/quick-pitch.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg>Download for Android</a>
+      <a class="get second" href="#iphone">Get it on iPhone</a>
       <p class="note"><span class="ver">Latest version</span>. Free, with no account and no ads.</p>
     </div>
     <svg class="stage" viewBox="0 0 300 259" aria-hidden="true">
@@ -167,15 +174,28 @@ footer .in{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-betwee
   <div class="in">
     <div>
       <h2>Get it on your phone</h2>
+      <p class="lead">Your voice is turned into text on the phone itself, in English. Your recordings stay there too.</p>
+    </div>
+    <div class="qr"><svg viewBox="0 0 29 29" role="img" aria-label="QR code for this page"><path class="qrline" stroke="#000" d="M0 0.5h7m3 0h5m1 0h5m1 0h7m-29 1h1m5 0h1m1 0h2m1 0h2m1 0h2m2 0h3m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h2m1 0h1m1 0h2m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h5m2 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m4 0h1m1 0h4m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h5m1 0h2m1 0h3m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h2m1 0h2m1 0h1m-20 1h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h1m1 0h4m1 0h2m3 0h1m2 0h1m-27 1h2m1 0h1m5 0h1m3 0h1m2 0h1m2 0h3m2 0h1m2 0h1m-29 1h3m3 0h1m2 0h1m1 0h1m1 0h1m2 0h1m6 0h1m2 0h3m-28 1h2m1 0h1m5 0h1m1 0h1m2 0h1m1 0h4m1 0h2m3 0h1m-28 1h1m2 0h1m1 0h8m4 0h1m1 0h2m1 0h1m2 0h1m1 0h2m-29 1h2m2 0h2m2 0h1m1 0h1m2 0h1m2 0h3m2 0h2m2 0h1m2 0h1m-29 1h1m1 0h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m1 0h1m3 0h2m1 0h3m1 0h2m-29 1h3m2 0h1m2 0h2m3 0h3m1 0h1m1 0h1m3 0h3m1 0h1m-28 1h3m1 0h6m2 0h1m1 0h1m2 0h1m1 0h4m2 0h1m1 0h2m-28 1h1m3 0h1m4 0h1m1 0h1m1 0h1m1 0h1m3 0h1m1 0h1m2 0h2m1 0h1m-29 1h1m1 0h1m1 0h3m1 0h1m1 0h2m1 0h1m8 0h3m2 0h2m-28 1h1m2 0h1m5 0h2m3 0h1m1 0h1m3 0h1m3 0h1m1 0h1m-28 1h1m5 0h3m3 0h1m3 0h2m2 0h5m-17 1h2m3 0h1m2 0h1m2 0h2m3 0h1m1 0h3m-29 1h7m2 0h1m1 0h2m1 0h1m1 0h1m1 0h3m1 0h1m1 0h2m1 0h2m-29 1h1m5 0h1m2 0h1m1 0h1m1 0h2m1 0h3m1 0h1m3 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h4m2 0h5m3 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m3 0h1m2 0h1m1 0h1m4 0h1m1 0h3m-29 1h1m1 0h3m1 0h1m1 0h4m2 0h1m2 0h1m1 0h2m2 0h3m2 0h1m-29 1h1m5 0h1m7 0h2m1 0h1m2 0h3m4 0h1m-28 1h7m1 0h1m1 0h4m1 0h1m1 0h1m1 0h4m1 0h2m1 0h2"/></svg>On a computer? Scan this with your phone.</div>
+    <div class="phone">
+      <h3>Android</h3>
       <ol>
         <li style="--c:#ffc93c"><b>Download the app</b><span>Your browser may ask if you want to keep the file. Say yes.</span></li>
         <li style="--c:#ffc93c"><b>Open the file</b><span>Your phone will ask you to allow installs from your browser.</span></li>
-        <li style="--c:#ffc93c"><b>Start talking</b><span>Your voice is turned into text on your phone. Recordings stay there too.</span></li>
       </ol>
       <a class="get" href="https://github.com/JasperRosales/quick-pitch.io/releases/latest/download/quick-pitch.apk">Download for Android</a>
-      <p class="note"><span class="ver">Latest version</span>. Needs Android 7 or newer. Speech recognition is in English.</p>
+      <p class="note"><span class="ver">Latest version</span>. Needs Android 7 or newer.</p>
     </div>
-    <div class="qr"><svg viewBox="0 0 29 29" role="img" aria-label="QR code for this page"><path class="qrline" stroke="#000" d="M0 0.5h7m3 0h5m1 0h5m1 0h7m-29 1h1m5 0h1m1 0h2m1 0h2m1 0h2m2 0h3m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h1m1 0h2m1 0h1m1 0h2m2 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h5m2 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h2m4 0h1m1 0h4m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m2 0h5m1 0h2m1 0h3m1 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-16 1h2m1 0h2m1 0h1m-20 1h1m1 0h1m1 0h1m1 0h1m2 0h1m2 0h1m1 0h4m1 0h2m3 0h1m2 0h1m-27 1h2m1 0h1m5 0h1m3 0h1m2 0h1m2 0h3m2 0h1m2 0h1m-29 1h3m3 0h1m2 0h1m1 0h1m1 0h1m2 0h1m6 0h1m2 0h3m-28 1h2m1 0h1m5 0h1m1 0h1m2 0h1m1 0h4m1 0h2m3 0h1m-28 1h1m2 0h1m1 0h8m4 0h1m1 0h2m1 0h1m2 0h1m1 0h2m-29 1h2m2 0h2m2 0h1m1 0h1m2 0h1m2 0h3m2 0h2m2 0h1m2 0h1m-29 1h1m1 0h1m1 0h1m1 0h1m2 0h2m1 0h1m1 0h1m1 0h1m3 0h2m1 0h3m1 0h2m-29 1h3m2 0h1m2 0h2m3 0h3m1 0h1m1 0h1m3 0h3m1 0h1m-28 1h3m1 0h6m2 0h1m1 0h1m2 0h1m1 0h4m2 0h1m1 0h2m-28 1h1m3 0h1m4 0h1m1 0h1m1 0h1m1 0h1m3 0h1m1 0h1m2 0h2m1 0h1m-29 1h1m1 0h1m1 0h3m1 0h1m1 0h2m1 0h1m8 0h3m2 0h2m-28 1h1m2 0h1m5 0h2m3 0h1m1 0h1m3 0h1m3 0h1m1 0h1m-28 1h1m5 0h3m3 0h1m3 0h2m2 0h5m-17 1h2m3 0h1m2 0h1m2 0h2m3 0h1m1 0h3m-29 1h7m2 0h1m1 0h2m1 0h1m1 0h1m1 0h3m1 0h1m1 0h2m1 0h2m-29 1h1m5 0h1m2 0h1m1 0h1m1 0h2m1 0h3m1 0h1m3 0h2m2 0h1m-29 1h1m1 0h3m1 0h1m1 0h1m2 0h2m1 0h4m2 0h5m3 0h1m-29 1h1m1 0h3m1 0h1m2 0h2m3 0h1m2 0h1m1 0h1m4 0h1m1 0h3m-29 1h1m1 0h3m1 0h1m1 0h4m2 0h1m2 0h1m1 0h2m2 0h3m2 0h1m-29 1h1m5 0h1m7 0h2m1 0h1m2 0h3m4 0h1m-28 1h7m1 0h1m1 0h4m1 0h1m1 0h1m1 0h4m1 0h2m1 0h2"/></svg>On a computer? Scan this with your phone.</div>
+    <div class="phone" id="iphone">
+      <h3>iPhone</h3>
+      <ol>
+        <li style="--c:#ffa6c1"><b>Download it on a computer</b><span>It isn't on the App Store yet, and an iPhone can't open this file by itself.</span></li>
+        <li style="--c:#ffa6c1"><b>Install it over a cable</b><span>Use <a href="https://sideloadly.io">Sideloadly</a> or <a href="https://altstore.io">AltStore</a>, and your own Apple ID.</span></li>
+        <li style="--c:#ffa6c1"><b>Allow it on the iPhone</b><span>Trust your Apple ID and turn on Developer Mode. <a href="https://github.com/JasperRosales/quick-pitch.io/blob/main/kmp/README.md#install-it-on-an-iphone">Full steps</a></span></li>
+      </ol>
+      <a class="get" href="https://github.com/JasperRosales/quick-pitch.io/releases/latest/download/quick-pitch.ipa">Download for iPhone</a>
+      <p class="note"><span class="ver" data-file="quick-pitch.ipa">Latest version</span>. Needs iOS 15 or newer. With a free Apple ID, Apple stops the app after 7 days, until you install it again.</p>
+    </div>
   </div>
 </section>
 </main>
@@ -196,10 +216,12 @@ footer .in{display:flex;flex-wrap:wrap;gap:8px 32px;justify-content:space-betwee
     film.replaceWith(box)
     video.focus()
   })
-  // The download link always serves the newest release. This only fills in its number and size.
+  // The download links always serve the newest release. This only fills in its number and size.
   fetch('https://api.github.com/repos/JasperRosales/quick-pitch.io/releases/latest').then((reply) => reply.json()).then((release) => {
-    const apk = release.assets.find((file) => file.name === 'quick-pitch.apk')
-    for (const line of document.querySelectorAll('.ver')) line.textContent = `Version ${release.tag_name.replace(/^v/, '')}, ${Math.round(apk.size / 1e6)} MB`
+    for (const line of document.querySelectorAll('.ver')) {
+      const app = release.assets.find((file) => file.name === (line.dataset.file ?? 'quick-pitch.apk'))
+      if (app) line.textContent = `Version ${release.tag_name.replace(/^v/, '')}, ${Math.round(app.size / 1e6)} MB`
+    }
   }).catch(() => {})
 }
 </script>

@@ -2,7 +2,7 @@
 
 Last updated: 27 December 2026
 
-This policy covers the Quick Pitch app for Android, desktop and web, made by the developer of [quick-pitch.io](https://github.com/JasperRosales/quick-pitch.io).
+This policy covers the Quick Pitch app for Android, iPhone, desktop and web, made by the developer of [quick-pitch.io](https://github.com/JasperRosales/quick-pitch.io).
 
 Quick Pitch has no accounts, no ads and no analytics. The developer doesn't receive any of your data.
 
@@ -13,7 +13,7 @@ Quick Pitch has no accounts, no ads and no analytics. The developer doesn't rece
 - **Your materials.** Scripts, slides and documents you import.
 - **Your settings.** This includes your Gemini key, if you add one.
 
-On Android the app turns system backup off, so these aren't copied to your Google account.
+These are left out of your phone's system backup, so they aren't copied to your Google account or iCloud.
 
 ## What is sent, and when
 
@@ -24,7 +24,7 @@ Nothing is sent unless you use Gemini, which is optional.
 
 This goes straight from your device to Google over an encrypted connection, using your own key. Google handles it under the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [Google's privacy policy](https://policies.google.com/privacy). With a free key, Google may use what you send to improve its products, and people may review it, so don't include anything confidential.
 
-While you connect Gemini, the app reads your clipboard to find the key you copied. It looks only after you've tapped **Get my free key** or **Paste my key**, and it ignores anything that doesn't look like a key.
+While you connect Gemini, the app reads your clipboard to find the key you copied. It looks only after you've tapped **Get my free key** or **Paste my key**, and it ignores anything that doesn't look like a key. An iPhone asks you before it lets the app look.
 
 If you use the web version, the site that hosts it can see ordinary visit details such as your IP address.
 

@@ -1,6 +1,6 @@
 # Quick Pitch, Kotlin Multiplatform
 
-Practice pitching out loud and get feedback on every take. One codebase for Android, desktop (Windows, macOS, Linux) and the web.
+Practice pitching out loud and get feedback on every take. One codebase for Android, iPhone, desktop (Windows, macOS, Linux) and the web.
 
 ## What it does
 
@@ -32,21 +32,34 @@ Needs JDK 17 or newer. Android also needs the Android SDK.
 | Target | Command |
 | --- | --- |
 | Android | `./gradlew :androidApp:installRelease` |
+| iPhone | On a Mac, open `iosApp/iosApp.xcodeproj` in Xcode, choose your team under Signing & Capabilities, and press Run |
 | Desktop | `./gradlew :app:run` |
 | Desktop installer | `./gradlew :app:packageDistributionForCurrentOS` |
 | Web, while developing | `./gradlew :app:wasmJsBrowserDevelopmentRun` |
 | Web, to deploy | `./gradlew :app:wasmJsBrowserDistribution`, then host `app/build/dist/wasmJs/productionExecutable` |
 | Tests | `./gradlew :core:jvmTest :app:jvmTest` |
+| iPhone tests, on a Mac | `./gradlew :core:iosSimulatorArm64Test :app:iosSimulatorArm64Test` |
 
 On Windows, use `gradlew.bat`.
 
 Judge smoothness on the release build. Android debug builds of any Compose app are much slower.
 
+### Install it on an iPhone
+
+Apple only runs apps that are signed for a person's own phone, or that come from the App Store. So `quick-pitch.ipa` in each release is unsigned, and you sign it with your own Apple ID as you install it. It needs iOS 15 or newer and a Windows or Mac computer.
+
+1. On the computer, download `quick-pitch.ipa` from [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest).
+2. Install [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io). They are made by other people, not by Apple or this project, and they sign in with your Apple ID, so you may prefer to use a spare one.
+3. Connect the iPhone with a cable, open the `.ipa` in that program and sign in.
+4. On the iPhone, open Settings, then General, then VPN & Device Management, and trust your Apple ID. On iOS 16 or newer, also turn on Developer Mode in Settings, under Privacy & Security.
+
+With a free Apple ID, [Apple makes the app stop opening after 7 days](https://developer.apple.com/support/compare-memberships/). Install it again to carry on. The Apple Developer Program, $99 a year, removes that limit and is the only way onto TestFlight and the App Store.
+
 ## Releases
 
-Every push to `main` that changes the app runs the tests, builds the APK and publishes it as a new release. The latest one is always at [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest). The workflow is `.github/workflows/android-release.yml`, and you can also start it by hand from the Actions tab.
+Every push to `main` that changes the app runs the tests, builds the Android and iPhone apps and publishes both as a new release. The latest one is always at [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest). The workflow is `.github/workflows/android-release.yml`, and you can also start it by hand from the Actions tab, where it is called **Release**. The iPhone part is in `iphone.yml` next to it. That one also runs on other branches, without publishing, and keeps pictures of the app running.
 
-### Set up the signing key once
+### Set up the Android signing key once
 
 Android only installs an update that has the same key as the version already on the phone. Until you add a key, each release gets a temporary one, so people have to uninstall before they can move to the next version.
 
@@ -81,6 +94,9 @@ Back up `release.jks` and its password somewhere private. Never commit them. If 
 | `core` | Modes, scoring, file importers, storage and speech tracking. No UI. |
 | `app` | Every screen, plus a thin layer per platform for the microphone, files and playback. |
 | `androidApp` | The Android entry point and packaging. |
+| `iosApp` | The Xcode project: the iPhone entry point, the speech engine wrapper and a test that runs the whole app. |
+
+The speech engine is [Vosk](https://alphacephei.com/vosk/). Its iPhone build comes from the [react-native-vosk](https://github.com/riderodd/react-native-vosk) package, which `iosApp/speech.sh` downloads and checks against a known hash.
 
 The speech model is `../public/model.tar.gz`, the file the original web app uses. The build bundles it from there, so keep it if you remove the Next.js app.
 
