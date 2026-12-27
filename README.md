@@ -1,5 +1,7 @@
 # Quick Pitch.io
 
+**[quick-pitch-io.netlify.app](https://quick-pitch-io.netlify.app/)** introduces the app and always links to the newest APK. Its page is in `landing`. To update it, deploy that folder to Netlify; there is nothing to build.
+
 The Kotlin Multiplatform app (Android, desktop and web) is in [`kmp`](kmp/README.md). The original Next.js version is in this folder.
 
 **[Download the Android app](https://github.com/JasperRosales/quick-pitch.io/releases/latest)**
