@@ -68,8 +68,8 @@ import io.quickpitch.app.ui.LineButton
 import io.quickpitch.app.ui.LineChart
 import io.quickpitch.app.ui.Look
 import io.quickpitch.app.ui.Mood
-import io.quickpitch.app.ui.Page
 import io.quickpitch.app.ui.Outfit
+import io.quickpitch.app.ui.Page
 import io.quickpitch.app.ui.Panel
 import io.quickpitch.app.ui.PanelTitle
 import io.quickpitch.app.ui.Reveal
@@ -154,8 +154,8 @@ private fun Result(session: Session, about: String, before: Int?, animate: Boole
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 14.dp, top = 6.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f).padding(bottom = 22.dp)) {
                 if (overall != null) Row(Modifier.semantics(mergeDescendants = true) { contentDescription = "Score $overall out of 100" }) {
-                    Text(count.value.roundToInt().toString(), Modifier.alignByBaseline(), style = Look.type.poster.copy(fontSize = 92.sp, lineHeight = 100.sp, letterSpacing = (-4).sp), color = skin.on)
-                    Text("/100", Modifier.alignByBaseline().padding(start = 8.dp), color = skin.on)
+                    Text(count.value.roundToInt().toString(), Modifier.alignByBaseline(), style = Look.type.poster.copy(fontSize = if (overall == 100) 64.sp else 92.sp, lineHeight = 100.sp, letterSpacing = (-4).sp), maxLines = 1, color = skin.on)
+                    Text("/100", Modifier.alignByBaseline().padding(start = 8.dp), color = skin.on, maxLines = 1)
                 }
                 Text(feedback.headline, style = Look.type.heading, color = skin.on)
                 if (overall != null && before != null) {
@@ -347,7 +347,7 @@ private fun Transcript(app: AppState, session: Session) {
             Voiceprint(session, { position }, Modifier.weight(1f).height(48.dp), if (loaded) ::play else null)
         }
         if (words.isEmpty()) {
-            Text("No words were recognised.", color = colors.soft)
+            Text("No words were recognized.", color = colors.soft)
             return@Panel
         }
         BasicText(
@@ -423,13 +423,12 @@ private fun Questions(app: AppState, session: Session) {
 private fun Coach(app: AppState, session: Session, hasKey: Boolean) {
     val ai = session.ai
     val waiting = app.coaching == session.id
+    if (ai == null && !hasKey) return GeminiPanel(app, Modifier.padding(start = 20.dp, end = 20.dp, top = 24.dp))
     Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
         if (ai == null) {
-            LineButton(if (waiting) "Gemini is reading" else if (hasKey) "Ask Gemini for a second opinion" else "Add a Gemini key", Modifier.fillMaxWidth()) {
-                if (hasKey) app.askCoach(session) else app.open(Screen.Preferences)
-            }
+            LineButton(if (waiting) "Gemini is reading" else "Ask Gemini for a second opinion", Modifier.fillMaxWidth()) { app.askCoach(session) }
             Text(
-                if (hasKey) "Sends this transcript to Google. The recording stays here." else "Optional. For written feedback from Google's AI.",
+                "Sends the transcript, topic and timing to Google. The recording stays here.",
                 Modifier.padding(top = 8.dp), style = Look.type.small, color = Look.colors.soft,
             )
         } else {

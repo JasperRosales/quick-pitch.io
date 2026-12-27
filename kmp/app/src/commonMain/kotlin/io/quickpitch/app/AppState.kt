@@ -17,6 +17,7 @@ import io.quickpitch.core.imports.BadFileException
 import io.quickpitch.core.imports.Importer
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,7 @@ data class Plan(
 )
 
 sealed interface Screen {
+    data object Splash : Screen
     data object Home : Screen
     data class Quick(val modeId: String?) : Screen
     data class Setup(val modeId: String, val materialId: String? = null) : Screen
@@ -50,12 +52,13 @@ sealed interface Screen {
 private const val OPENING_MS = 800L
 
 /** App-wide state. It outlives any one screen or window, so rotating a phone never loses a pitch. */
-class AppState(val platform: Platform, val scope: CoroutineScope) {
+class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolean = true, val clock: TimeSource = TimeSource.Monotonic) {
     val library = Library(platform.store)
     val topics = TopicBag()
     private val coach = AiCoach(platform.http)
+    val gemini = GeminiLink(coach, platform.readClipboard, scope) { key -> update { it.copy(geminiKey = key) } }
 
-    private val stack = mutableStateListOf<Screen>(Screen.Home)
+    private val stack = mutableStateListOf(if (splash) Screen.Splash else Screen.Home)
     val screen: Screen get() = stack.last()
     val depth: Int get() = stack.size
     var tab by mutableStateOf(Tab.Pitch)
@@ -77,6 +80,11 @@ class AppState(val platform: Platform, val scope: CoroutineScope) {
             // Private browsing can block storage. The app still works, so say what won't.
             if (!loaded) notice = "Storage is blocked here, so pitches won't be saved."
         }
+    }
+
+    /** From the splash to home. Any notice stays, since it may say that storage is blocked. */
+    fun enter() {
+        if (screen == Screen.Splash) stack[0] = Screen.Home
     }
 
     fun open(next: Screen) {

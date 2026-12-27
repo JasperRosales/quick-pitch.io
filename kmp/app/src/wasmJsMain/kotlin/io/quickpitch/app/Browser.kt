@@ -26,6 +26,7 @@ external fun releaseAudio()
 
 external fun pickFile(accept: String, onPicked: (String, Uint8Array) -> Unit, onFailed: () -> Unit)
 external fun postJson(url: String, headers: String, body: String): Promise<JsString>
+external fun readClipboard(): Promise<JsString?>
 external fun formatDate(millis: Double): String
 external fun keepAwake(on: Boolean)
 external fun onBrowserBack(goBack: () -> Boolean)

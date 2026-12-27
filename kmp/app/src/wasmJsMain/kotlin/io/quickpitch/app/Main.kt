@@ -9,7 +9,8 @@ import kotlinx.browser.document
 import kotlinx.coroutines.MainScope
 
 fun main() {
-    val app = AppState(webPlatform(), MainScope())
+    // The page has its own loading screen, so it needs no splash.
+    val app = AppState(webPlatform(), MainScope(), splash = false)
     onBrowserBack {
         val stepped = app.canGoBack
         if (stepped) app.back()

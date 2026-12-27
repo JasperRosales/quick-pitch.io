@@ -21,7 +21,8 @@ object FeedbackEngine {
             if (enough) persuasion(metrics, words) else unheard(ScoreNames.PERSUASION),
             delivery(take, metrics),
             timing(take, metrics),
-        )
+            // Rounding must not call something perfect and give advice on it at once.
+        ).map { if (it.value == 10 && it.tip.isNotEmpty()) it.copy(value = 9) else it }
         val measured = scores.filter { it.value != null }
         val overall = if (!enough) null else {
             val total = measured.sumOf { mode.weights.getValue(it.name) }

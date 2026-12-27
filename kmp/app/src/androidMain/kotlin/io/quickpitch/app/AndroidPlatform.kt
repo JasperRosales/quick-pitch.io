@@ -3,6 +3,7 @@ package io.quickpitch.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
@@ -65,6 +66,7 @@ fun androidPlatform(context: Context, permission: PermissionGate): Platform {
         },
         player = FilePlayer(store),
         http = jvmHttp,
+        readClipboard = { context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() },
         formatDate = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) },
     )
 }

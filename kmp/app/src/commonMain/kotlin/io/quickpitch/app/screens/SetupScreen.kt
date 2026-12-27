@@ -32,6 +32,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -40,6 +41,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +76,7 @@ import io.quickpitch.app.ui.skinOf
 import io.quickpitch.core.Mode
 import io.quickpitch.core.Modes
 import io.quickpitch.core.imports.Importer
+import kotlinx.coroutines.flow.first
 
 /** Pitch something of your own: a topic you type, or a script or deck. */
 @Composable
@@ -154,7 +157,15 @@ fun SetupScreen(app: AppState, initialMode: String, initialMaterial: String?) {
 
 @Composable
 private fun ModePicker(mode: Mode, onSelect: (Mode) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 14.dp)) {
+    val scroll = rememberScrollState()
+    val density = LocalDensity.current
+    // The mode you came with can start past the edge, so bring it to the middle.
+    LaunchedEffect(mode) {
+        val width = snapshotFlow { scroll.viewportSize }.first { it > 0 }
+        val middle = with(density) { (14.dp + 78.dp * Modes.all.indexOf(mode) + 39.dp).roundToPx() }
+        scroll.animateScrollTo(middle - width / 2, tween(420, easing = Settle))
+    }
+    Row(Modifier.horizontalScroll(scroll).padding(horizontal = 14.dp, vertical = 14.dp)) {
         for (option in Modes.all) {
             val picked = option == mode
             val lift by animateFloatAsState(if (picked) 1f else 0f, spring(dampingRatio = .55f, stiffness = 420f))

@@ -69,6 +69,7 @@ androidComponents.onVariants { variant ->
 dependencies {
     implementation(project(":app"))
     implementation(libs.activity.compose)
+    implementation(libs.splashscreen)
     implementation(libs.compose.foundation)
     implementation(libs.coroutines.android)
 }

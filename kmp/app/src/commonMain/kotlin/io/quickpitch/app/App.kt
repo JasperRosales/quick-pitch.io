@@ -53,6 +53,7 @@ import io.quickpitch.app.screens.QuickScreen
 import io.quickpitch.app.screens.ReviewScreen
 import io.quickpitch.app.screens.SettingsScreen
 import io.quickpitch.app.screens.SetupScreen
+import io.quickpitch.app.screens.SplashScreen
 import io.quickpitch.app.screens.StageScreen
 import io.quickpitch.app.ui.Icon
 import io.quickpitch.app.ui.Icons
@@ -110,7 +111,7 @@ fun App(app: AppState) {
         val paper = paperColor()
         val keyboard = LocalKeyboardInUse.current
         Box(Modifier.fillMaxSize().watchKeyboard(keyboard).drawBehind { drawRect(paper) }) {
-            if (app.ready) SharedTransitionLayout {
+            if (app.ready || app.screen == Screen.Splash) SharedTransitionLayout {
                 val keeper = rememberSaveableStateHolder()
                 AnimatedContent(
                     targetState = app.depth to app.screen,
@@ -141,6 +142,7 @@ private fun key(screen: Screen): String = when (screen) {
 @Composable
 private fun Show(app: AppState, screen: Screen) {
     when (screen) {
+        Screen.Splash -> SplashScreen(app)
         Screen.Home -> Home(app)
         is Screen.Quick -> QuickScreen(app, screen.modeId)
         is Screen.Setup -> SetupScreen(app, screen.modeId, screen.materialId)

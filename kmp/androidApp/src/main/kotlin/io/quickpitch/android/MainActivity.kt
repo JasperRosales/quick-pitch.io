@@ -12,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import io.quickpitch.app.App
 import io.quickpitch.app.AppState
 import io.quickpitch.app.PermissionGate
@@ -28,14 +29,17 @@ class QuickPitchApplication : Application() {
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Handed over without a fade, because the app draws the same picture.
+        installSplashScreen().setOnExitAnimationListener { it.remove() }
         super.onCreate(savedInstanceState)
         val app = application as QuickPitchApplication
         val request = registerForActivityResult(ActivityResultContracts.RequestPermission(), app.permission::answer)
         app.permission.ask = { request.launch(Manifest.permission.RECORD_AUDIO) }
         setContent {
             val settings by app.state.library.settings.collectAsState()
-            val dark = app.state.screen is Screen.Stage || if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
-            // Status bar icons must follow the app, not the system. The stage is always dark.
+            val screen = app.state.screen
+            val dark = screen is Screen.Stage || screen != Screen.Splash && if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
+            // Status bar icons must follow the app, not the system. The stage is always dark and the splash always light.
             LaunchedEffect(dark) {
                 val clear = android.graphics.Color.TRANSPARENT
                 val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)

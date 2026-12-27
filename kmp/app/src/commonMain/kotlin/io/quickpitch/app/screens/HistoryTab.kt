@@ -92,7 +92,7 @@ private fun Totals(sessions: List<Session>) {
     val best = remember(sessions) { sessions.mapNotNull { it.feedback.overall }.maxOrNull() }
     Row(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Total("${sessions.size}", if (sessions.size == 1) "pitch" else "pitches", Modifier.weight(1f))
-        Total(best?.toString() ?: "–", "best score", Modifier.weight(1f))
+        Total(best?.toString() ?: "–", "best", Modifier.weight(1f))
         Total(if (minutes < 1) "<1" else "$minutes", if (minutes <= 1) "minute" else "minutes", Modifier.weight(1f))
     }
 }

@@ -77,6 +77,13 @@ class FeedbackEngineTest {
     }
 
     @Test
+    fun adviceNeverComesWithAPerfectScore() {
+        for (wpm in 100..200) for (target in listOf(30, 60, 120)) {
+            FeedbackEngine.review(take(GOOD, wpm = wpm, target = target)).scores.forEach { assertTrue(it.tip.isEmpty() || (it.value ?: 0) < 10, "$wpm $target $it") }
+        }
+    }
+
+    @Test
     fun nothingIsScoredThatWasNotHeard() {
         val silent = FeedbackEngine.review(Take("debate", "Topic", "For", 60, 58f))
         assertNull(silent.overall)

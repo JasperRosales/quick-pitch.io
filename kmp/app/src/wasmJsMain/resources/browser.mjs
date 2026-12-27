@@ -198,6 +198,11 @@ export async function postJson(url, headers, body) {
   return reply.status + '\n' + (await reply.text())
 }
 
+/** Some browsers only allow this straight after a tap, and people can refuse. */
+export async function readClipboard() {
+  try { return await navigator.clipboard.readText() } catch { return null }
+}
+
 export const formatDate = (millis) => new Date(millis).toLocaleDateString(undefined, { dateStyle: 'medium' })
 
 let lock = null

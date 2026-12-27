@@ -2,7 +2,7 @@
 <!-- Spout, the mascot. The same drawing as Spout.kt, without arms and legs. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="25.5" android:translateY="18.7">
+    <group android:scaleX="0.558" android:scaleY="0.558" android:translateX="29.07" android:translateY="22.32">
         <path android:pathData="M30 33C6 27 -1 62 20 72" android:strokeColor="#16100C" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round" />
         <path android:pathData="M30 33C6 27 -1 62 20 72" android:strokeColor="#FFF6EC" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" />
         <path android:pathData="M31 19C31 31 34 37 27 47C14 64 15 92 29 99Q33 101 39 101L65 101Q71 101 75 99C89 92 90 64 77 47C71 38 71 32 76 27L86 16Q79 12 69 13L37 13Q31 13 31 19Z" android:fillColor="#FFF6EC" />

@@ -76,6 +76,12 @@ class LibraryTest {
         assertEquals(listOf(7, 10), feedback.scores.map { it.value })
         assertEquals("Good.", feedback.summary)
 
+        assertEquals("AQ.Ab8RN6K_x-4aaaaaaaaaaaaaaaaaaaa", GeminiKey.find("GEMINI_API_KEY=AQ.Ab8RN6K_x-4aaaaaaaaaaaaaaaaaaaa\n"))
+        assertEquals("AIza" + "b".repeat(35), GeminiKey.find(" AIza" + "b".repeat(35)))
+        assertEquals(null, GeminiKey.find("see you at 5, room AQ.12"))
+        assertTrue(assertFailsWith<CoachException> { AiCoach { _, _, _ -> HttpReply(401, "") }.check("k") }.badKey)
+        assertTrue("country" in assertFailsWith<CoachException> { AiCoach { _, _, _ -> HttpReply(400, "User location is not supported for the API use.") }.check("k") }.message!!)
+
         assertTrue("key" in assertFailsWith<CoachException> { AiCoach { _, _, _ -> HttpReply(400, "") }.review(session, "k") }.message!!)
         assertTrue("connection" in assertFailsWith<CoachException> { AiCoach { _, _, _ -> throw java.io.IOException() }.review(session, "k") }.message!!)
         assertTrue("read" in assertFailsWith<CoachException> { AiCoach { _, _, _ -> HttpReply(200, "{}") }.review(session, "k") }.message!!)

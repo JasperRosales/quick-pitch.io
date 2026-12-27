@@ -16,26 +16,45 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import kotlin.math.roundToInt
 
-class CoachException(message: String) : Exception(message)
+class CoachException(message: String, val badKey: Boolean = false) : Exception(message)
+
+object GeminiKey {
+    /** Where Google shows people their own keys. */
+    const val PAGE = "https://aistudio.google.com/apikey"
+
+    // Newer keys start with AQ, older ones with AIza.
+    private val shape = Regex("""AIza[\w-]{35}|AQ\.[\w.-]{20,}""")
+
+    fun find(text: String?): String? = text?.let { shape.find(it)?.value }
+}
 
 /** Optional second opinion from Gemini, using the speaker's own key. Only the transcript is sent, never audio. */
 class AiCoach(private val http: Http) {
     suspend fun review(session: Session, key: String): AiFeedback {
+        val reply = send("generateContent", key, request(session))
+        return parse(reply.body) ?: throw CoachException("Gemini's answer couldn't be read. Try again.")
+    }
+
+    /** Makes sure Google accepts a key. Counting tokens is free, so this uses up none of the speaker's answers. */
+    suspend fun check(key: String) {
+        send("countTokens", key, """{"contents":[{"parts":[{"text":"Hello"}]}]}""")
+    }
+
+    private suspend fun send(action: String, key: String, body: String): HttpReply {
         val reply = try {
-            http.postJson(URL, mapOf("x-goog-api-key" to key.trim()), request(session))
+            http.postJson("$MODEL:$action", mapOf("x-goog-api-key" to key.trim()), body)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) { // A failed fetch isn't an Exception in the browser.
             throw CoachException("Couldn't reach Gemini. Check your connection and try again.")
         }
-        if (reply.status != 200) throw CoachException(
-            when (reply.status) {
-                400, 401, 403 -> "Gemini didn't accept that key. Check it in Settings."
-                429 -> "Gemini's limit is used up for now. Try again in a minute."
-                else -> "Gemini couldn't answer (error ${reply.status}). Try again."
-            },
-        )
-        return parse(reply.body) ?: throw CoachException("Gemini's answer couldn't be read. Try again.")
+        if (reply.status == 200) return reply
+        throw when {
+            "location is not supported" in reply.body -> CoachException("Google doesn't offer Gemini keys in your country yet.")
+            reply.status in listOf(400, 401, 403) -> CoachException("Gemini didn't accept your key. Connect it again in Settings.", badKey = true)
+            reply.status == 429 -> CoachException("Gemini's limit is used up for now. Try again in a minute.")
+            else -> CoachException("Gemini couldn't answer (error ${reply.status}). Try again.")
+        }
     }
 
     internal fun request(session: Session): String {
@@ -114,6 +133,6 @@ class AiCoach(private val http: Http) {
     }
 
     private companion object {
-        const val URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
+        const val MODEL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest"
     }
 }

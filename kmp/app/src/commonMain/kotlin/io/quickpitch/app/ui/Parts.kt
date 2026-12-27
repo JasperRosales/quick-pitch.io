@@ -179,10 +179,9 @@ fun SolidButton(
 }
 
 @Composable
-fun LineButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
-    val colors = Look.colors
+fun LineButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, fill: Color = Look.colors.wash, onClick: () -> Unit) {
     Row(
-        modifier.press(onClick = onClick).clip(Shapes.control).background(colors.wash).heightIn(min = 56.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+        modifier.press(onClick = onClick).clip(Shapes.control).background(fill).heightIn(min = 56.dp).padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {

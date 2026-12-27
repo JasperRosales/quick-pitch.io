@@ -12,6 +12,8 @@ class Platform(
     val mic: PitchMic,
     val player: AudioPlayer,
     val http: Http,
+    /** The text on the clipboard, or null if there is none or it is off limits. */
+    val readClipboard: suspend () -> String?,
     /** A short date in the reader's own format. */
     val formatDate: (Long) -> String,
 )

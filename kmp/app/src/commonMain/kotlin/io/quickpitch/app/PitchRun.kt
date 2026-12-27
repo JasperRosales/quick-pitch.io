@@ -13,7 +13,7 @@ import io.quickpitch.core.Modes
 import io.quickpitch.core.Session
 import io.quickpitch.core.Take
 import kotlin.time.DurationUnit
-import kotlin.time.TimeSource
+import kotlin.time.TimeMark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -40,7 +40,7 @@ class PitchRun(private val app: AppState, val plan: Plan) {
     private val marks = mutableListOf(Mark(0, 0f))
     private var pauses = 0
     private var banked = 0f
-    private var since: TimeSource.Monotonic.ValueTimeMark? = null
+    private var since: TimeMark? = null
     private var job: Job? = null
 
     /** Seconds on the clock, not counting pauses. Read it inside a frame loop. */
@@ -64,7 +64,7 @@ class PitchRun(private val app: AppState, val plan: Plan) {
 
     private fun go() {
         app.platform.mic.resume()
-        since = TimeSource.Monotonic.markNow()
+        since = app.clock.markNow()
         phase = Phase.Live
     }
 

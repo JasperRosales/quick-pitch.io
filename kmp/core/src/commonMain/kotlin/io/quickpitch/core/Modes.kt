@@ -266,7 +266,7 @@ object Modes {
         topics = listOf(
             "Why students remember songs better than lectures",
             "Whether naps improve afternoon grades",
-            "How colour changes what people order at a canteen",
+            "How color changes what people order at a canteen",
             "What makes people return a lost wallet",
             "The effect of background noise on reading speed",
             "Why some group chats go quiet",

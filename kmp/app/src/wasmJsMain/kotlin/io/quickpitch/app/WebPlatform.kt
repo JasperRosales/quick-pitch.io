@@ -26,7 +26,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import org.khronos.webgl.get
 
-fun webPlatform() = Platform(BrowserStore, BrowserMic, BrowserPlayer, browserHttp) { formatDate(it.toDouble()) }
+fun webPlatform() = Platform(BrowserStore, BrowserMic, BrowserPlayer, browserHttp, { readClipboard().await<JsString?>()?.toString() }) { formatDate(it.toDouble()) }
 
 /** Everything the app saves itself is JSON. Recordings are written on the JavaScript side. */
 private object BrowserStore : Store {

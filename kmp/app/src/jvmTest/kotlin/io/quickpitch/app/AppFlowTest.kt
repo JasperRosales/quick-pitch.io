@@ -2,7 +2,15 @@
 
 package io.quickpitch.app
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -18,6 +26,7 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import io.quickpitch.core.AudioPlayer
 import io.quickpitch.core.FileStore
 import io.quickpitch.core.Heard
+import io.quickpitch.core.Http
 import io.quickpitch.core.HttpReply
 import io.quickpitch.core.MicProblem
 import io.quickpitch.core.PitchMic
@@ -94,8 +103,10 @@ class AppFlowTest {
     @AfterTest
     fun clean() { folder.deleteRecursively() }
 
-    private fun app(problem: MicProblem? = null, store: Store = FileStore(folder)) = AppState(
-        Platform(store, ScriptedMic(scope, problem), Silent, { _, _, _ -> HttpReply(200, gemini) }) { "26 Dec 2026" }, scope,
+    private var clipboard: String? = null
+
+    private fun app(problem: MicProblem? = null, store: Store = FileStore(folder), http: Http = Http { _, _, _ -> HttpReply(200, gemini) }) = AppState(
+        Platform(store, ScriptedMic(scope, problem), Silent, http, { clipboard }) { "26 Dec 2026" }, scope,
     )
 
     private fun ComposeUiTest.shot(name: String) {
@@ -116,7 +127,12 @@ class AppFlowTest {
     @Test
     fun quickPitchFromTopicToSavedFeedback() = runDesktopComposeUiTest(width = 412, height = 892) {
         val app = app()
+        mainClock.autoAdvance = false
         setContent { App(app) }
+        run(400)
+        assertEquals(Screen.Splash, app.screen)
+        shotNow("00-splash")
+        mainClock.autoAdvance = true
         waitFor("Quick Pitch.io")
         shot("01-home")
         onNodeWithContentDescription("Debate").performClick()
@@ -186,6 +202,8 @@ class AppFlowTest {
         }
         val app = app(store = full)
         setContent { App(app) }
+        waitFor("Quick pitch")
+        // The splash must not wipe the warning.
         waitFor("won't be saved")
         mainClock.autoAdvance = false
         tap("Quick pitch")
@@ -267,6 +285,65 @@ class AppFlowTest {
         app.open(Screen.Preferences)
         waitFor("Appearance")
         shot("32-settings")
+    }
+
+    @Test
+    fun geminiKeyIsPickedUpFromTheClipboard() = runDesktopComposeUiTest(width = 412, height = 892) {
+        val good = "AQ.Ab8RN6K" + "x".repeat(40)
+        val tried = mutableListOf<String>()
+        val app = app(http = Http { url, headers, _ ->
+            assertTrue(url.endsWith(":countTokens"))
+            tried += headers.getValue("x-goog-api-key")
+            if (tried.last() == good) HttpReply(200, "{}") else HttpReply(401, "{}")
+        })
+        val opened = mutableListOf<String>()
+        val browser = object : UriHandler { override fun openUri(uri: String) { opened += uri } }
+        val window = object : WindowInfo { override var isWindowFocused by mutableStateOf(true) }
+        setContent { CompositionLocalProvider(LocalUriHandler provides browser, LocalWindowInfo provides window) { App(app) } }
+        waitFor("Quick Pitch.io")
+        clipboard = "my shopping list"
+        app.open(Screen.Preferences)
+        onNodeWithText("Get my free key").performScrollTo()
+        shot("50-key-start")
+        tap("Get my free key")
+        waitFor("Waiting for your key")
+        assertEquals("https://aistudio.google.com/apikey", opened.single())
+        shot("51-key-waiting")
+
+        // Coming back without a key sends nothing anywhere.
+        window.isWindowFocused = false
+        waitForIdle()
+        window.isWindowFocused = true
+        waitFor("I couldn't see a key yet")
+        assertTrue(tried.isEmpty())
+
+        // A key Google turns down gets a second chance, then an explanation.
+        window.isWindowFocused = false
+        waitForIdle()
+        clipboard = good.dropLast(1)
+        window.isWindowFocused = true
+        waitFor("Google didn't accept that key")
+        assertEquals(3, tried.size)
+        assertEquals("", app.library.settings.value.geminiKey)
+
+        window.isWindowFocused = false
+        waitForIdle()
+        clipboard = good
+        window.isWindowFocused = true
+        waitFor("Connected")
+        waitUntil(timeoutMillis = 3000) { app.library.settings.value.geminiKey == good }
+        shot("52-key-connected")
+
+        tap("Disconnect")
+        waitFor("Get my free key")
+        clipboard = null
+        onNodeWithText("I already have one").performScrollTo().performClick()
+        waitFor("There's no key on your clipboard")
+        onNodeWithContentDescription("Your key").performScrollTo().performTextInput(good)
+        shot("53-key-typed")
+        tap("Connect")
+        waitFor("Connected")
+        waitUntil(timeoutMillis = 3000) { File(folder, "settings.json").takeIf { it.exists() }?.readText().orEmpty().contains(good) }
     }
 
     @Test

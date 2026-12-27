@@ -14,6 +14,8 @@ import io.quickpitch.core.VoskMic
 import io.quickpitch.core.jvmHttp
 import java.awt.FileDialog
 import java.awt.Frame
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
 import java.io.File
 import java.text.DateFormat
 import java.util.Date
@@ -35,6 +37,7 @@ fun desktopPlatform(folder: File): Platform {
         mic = VoskMic(model, store::file) { withContext(Dispatchers.IO) { runCatching { LineSource() } } },
         player = ClipPlayer(store),
         http = jvmHttp,
+        readClipboard = { withContext(Dispatchers.IO) { runCatching { Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String }.getOrNull() } },
         formatDate = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) },
     )
 }

@@ -1,6 +1,6 @@
 # Quick Pitch, Kotlin Multiplatform
 
-Practise pitching out loud and get feedback on every take. One codebase for Android, desktop (Windows, macOS, Linux) and the web.
+Practice pitching out loud and get feedback on every take. One codebase for Android, desktop (Windows, macOS, Linux) and the web.
 
 ## What it does
 
@@ -11,7 +11,13 @@ Practise pitching out loud and get feedback on every take. One codebase for Andr
 - **Feedback every time.** Pace, clarity, structure, persuasion, delivery and timing, plus one thing to fix and a drill for it. Play the recording back from any word.
 - **History.** Every pitch, score and recording, with your trend over time.
 
-Speech recognition, scoring and storage all happen on the device. Gemini feedback is optional: paste your own key in Settings, and only the transcript is sent, only when you ask.
+Speech recognition, scoring and storage all happen on the device. Gemini feedback is optional, and only the transcript is sent, only when you ask. With a free key, Google may use what you send to improve its products.
+
+### Connecting Gemini
+
+Tap **Get my free key** in Settings or under your feedback. Google's key page opens. Copy your key there and come back, and the app picks it up from the clipboard, checks it with Google and saves it. Google has no way for an app to fetch a key without that copy step. The clipboard is read only after you tap, and nothing on it is used unless it looks like a Gemini key.
+
+Google asks for an account aged 18 or over, and some schools block AI Studio. A personal account works then.
 
 ## Spout
 
@@ -55,6 +61,16 @@ Android only installs an update that has the same key as the version already on 
    - macOS: `base64 -i release.jks | pbcopy`
    - Linux: `base64 -w0 release.jks`
 3. On GitHub, open Settings, then Secrets and variables, then Actions. Add two repository secrets: `ANDROID_KEYSTORE` with that text, and `ANDROID_KEYSTORE_PASSWORD` with the password.
+
+### Google Play
+
+Google Play takes an app bundle (`.aab`), not an APK. Once the signing key is set up, every run of the workflow also keeps one: open the run in the Actions tab and download `quick-pitch-google-play` under Artifacts. Each run has a higher version number than the last, which Google Play requires.
+
+To build one yourself, set `ANDROID_KEYSTORE_FILE` and `ANDROID_KEYSTORE_PASSWORD`, then run `./gradlew :androidApp:bundleRelease -PbuildNumber=<a number higher than the last upload>`.
+
+The app and its Google Play listing both link to [PRIVACY.md](../PRIVACY.md). Update it whenever the app starts to store or send something new.
+
+### Keep the key safe
 
 Back up `release.jks` and its password somewhere private. Never commit them. If you lose them, nobody can update their installed app.
 
