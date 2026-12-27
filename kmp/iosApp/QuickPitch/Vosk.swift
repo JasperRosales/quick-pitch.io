@@ -25,8 +25,8 @@ private final class VoskRecognizer: Recognizer {
 
     init(_ recognizer: OpaquePointer) { self.recognizer = recognizer }
 
-    func accept(samples: UnsafeMutablePointer<Int16>, count: Int32) -> Bool {
-        vosk_recognizer_accept_waveform_s(recognizer, samples, count) != 0
+    func accept(samples: UnsafeMutableRawPointer, count: Int32) -> Bool {
+        vosk_recognizer_accept_waveform_s(recognizer, samples.assumingMemoryBound(to: Int16.self), count) != 0
     }
 
     // Vosk reuses the memory behind each of these, so they are copied straight away.
