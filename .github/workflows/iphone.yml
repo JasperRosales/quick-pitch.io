@@ -1,0 +1,123 @@
+name: iPhone app
+
+# Builds and tests the iPhone app on a Mac. On main, android-release.yml runs this and publishes the result.
+on:
+  push:
+    branches-ignore: [main]
+    paths:
+      - "kmp/**"
+      - "!kmp/**/*.md"
+      - "public/model.tar.gz"
+      - ".github/workflows/iphone.yml"
+  workflow_call:
+    inputs:
+      build-number:
+        type: string
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            kmp/iosApp/build/speech
+          key: iphone-${{ hashFiles('kmp/gradle/libs.versions.toml', 'kmp/iosApp/speech.sh') }}
+
+      # Apple only lets people install apps signed for their own phone, so this one is left for them to sign.
+      - name: Build
+        working-directory: kmp/iosApp
+        env:
+          BUILD_NUMBER: ${{ inputs.build-number || '1' }}
+        run: |
+          xcodebuild archive -project iosApp.xcodeproj -scheme QuickPitch -destination generic/platform=iOS \
+            -archivePath build/QuickPitch "MARKETING_VERSION=1.0.$BUILD_NUMBER" "CURRENT_PROJECT_VERSION=$BUILD_NUMBER" CODE_SIGNING_ALLOWED=NO
+          cd build
+          mkdir Payload
+          cp -R QuickPitch.xcarchive/Products/Applications/QuickPitch.app Payload/
+          zip -qry quick-pitch.ipa Payload
+          ls -l quick-pitch.ipa
+          du -h Payload/QuickPitch.app/* | sort -h | tail -5
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quick-pitch-ipa
+          path: kmp/iosApp/build/quick-pitch.ipa
+          if-no-files-found: error
+
+  test:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      PHONE: iPhone 17
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.konan
+            kmp/iosApp/build/speech
+          key: iphone-${{ hashFiles('kmp/gradle/libs.versions.toml', 'kmp/iosApp/speech.sh') }}
+
+      - name: Start a simulator with a slide deck in Files
+        run: |
+          xcrun simctl bootstatus "$PHONE" -b
+          xcrun simctl launch "$PHONE" com.apple.DocumentsApp
+          sleep 20
+          phone=$(xcrun simctl list devices booted --json | jq -r '[.devices[][]][0].udid')
+          find "$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Containers/Shared/AppGroup" -maxdepth 2 -name "File Provider Storage" \
+            -exec cp kmp/core/src/jvmTest/resources/deck.pptx "{}/Lost and Found.pptx" \; -print
+
+      - name: Test the shared code
+        working-directory: kmp
+        run: ./gradlew --continue :core:iosSimulatorArm64Test :app:iosSimulatorArm64Test
+
+      - name: Test the app
+        working-directory: kmp/iosApp
+        run: |
+          mkdir -p build/shots
+          export TEST_RUNNER_QUICK_PITCH_CLIP="$GITHUB_WORKSPACE/kmp/core/src/jvmTest/resources/clip.wav"
+          export TEST_RUNNER_QUICK_PITCH_SHOTS="$PWD/build/shots"
+          xcodebuild test -project iosApp.xcodeproj -scheme QuickPitch -destination "platform=iOS Simulator,name=$PHONE" \
+            -derivedDataPath build/xcode -retry-tests-on-failure -test-iterations 2
+
+      - name: "TEMPORARY: print the pictures"
+        if: always()
+        working-directory: kmp/iosApp/build/shots
+        run: |
+          for file in *.png; do
+            sips -s format jpeg -s formatOptions 60 --resampleHeight 700 "$file" --out "/tmp/shot.jpg" > /dev/null
+            echo "SHOT $file $(base64 -i /tmp/shot.jpg | tr -d '\n')"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: iphone-screens
+          path: kmp/iosApp/build/shots

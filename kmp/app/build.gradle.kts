@@ -30,6 +30,12 @@ kotlin {
         browser { commonWebpackConfig { outputFileName = "quickpitch.js" } }
         binaries.executable()
     }
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "QuickPitchKit"
+            isStatic = true
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -56,6 +62,7 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.compose.ui.test)
         }
+        iosTest.dependencies { implementation(kotlin("test")) }
         wasmJsMain {
             resources.srcDir(speechModel)
             dependencies { npm("vosk-browser", "0.0.8") }

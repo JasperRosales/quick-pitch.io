@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import io.quickpitch.app.AppState
 import io.quickpitch.app.ui.Field
 import io.quickpitch.app.ui.Icons
@@ -55,7 +58,9 @@ fun GeminiPanel(app: AppState, modifier: Modifier = Modifier) {
     val key = app.library.settings.collectAsState().value.geminiKey
     val browser = LocalUriHandler.current
     val window = LocalWindowInfo.current
-    LaunchedEffect(window) { snapshotFlow { window.isWindowFocused }.collect(link::focus) }
+    // An iPhone keeps its window focused while another app is in front, so ask the lifecycle as well.
+    val state by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    LaunchedEffect(window) { snapshotFlow { window.isWindowFocused && state == Lifecycle.State.RESUMED }.collect(link::focus) }
 
     fun openPage() {
         if (runCatching { browser.openUri(GeminiKey.PAGE) }.isSuccess) link.opened() else link.failedToOpen()
