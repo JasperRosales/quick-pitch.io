@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.quickpitch.app.AppState
 import io.quickpitch.app.Plan
 import io.quickpitch.app.Screen
@@ -303,6 +305,7 @@ private fun Transcript(app: AppState, session: Session) {
     var position by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(session.id) { if (session.hasAudio) loaded = player.load(Library.audioKey(session.id)) }
     DisposableEffect(session.id) { onDispose { player.release() } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
     LaunchedEffect(playing) {
         while (playing) withFrameNanos {
             position = player.position

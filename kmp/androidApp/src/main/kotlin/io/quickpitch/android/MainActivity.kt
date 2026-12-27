@@ -24,7 +24,7 @@ import kotlinx.coroutines.MainScope
 /** Holds the app's state, so a pitch survives rotation and theme changes. */
 class QuickPitchApplication : Application() {
     val permission = PermissionGate()
-    val state by lazy { AppState(androidPlatform(this, permission), MainScope()) }
+    val state by lazy { AppState(androidPlatform(this, permission, updater(this)), MainScope()) }
 }
 
 class MainActivity : ComponentActivity() {

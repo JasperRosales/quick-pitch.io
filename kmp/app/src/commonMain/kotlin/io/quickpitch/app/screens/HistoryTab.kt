@@ -34,6 +34,7 @@ import io.quickpitch.app.ui.Choices
 import io.quickpitch.app.ui.Emblem
 import io.quickpitch.app.ui.EmptyArt
 import io.quickpitch.app.ui.LineChart
+import io.quickpitch.app.ui.OneLine
 import io.quickpitch.app.ui.Look
 import io.quickpitch.app.ui.Mood
 import io.quickpitch.app.ui.Page
@@ -101,7 +102,7 @@ private fun Totals(sessions: List<Session>) {
 private fun Total(value: String, what: String, modifier: Modifier) {
     Panel(modifier.semantics(mergeDescendants = true) {}, PaddingValues(16.dp)) {
         Text(value, style = Look.type.poster.copy(fontSize = 30.sp, lineHeight = 34.sp), maxLines = 1)
-        Text(what, Modifier.padding(top = 2.dp), style = Look.type.small, color = Look.colors.soft, maxLines = 1)
+        OneLine(what, Modifier.padding(top = 2.dp), Look.type.small, Look.colors.soft)
     }
 }
 

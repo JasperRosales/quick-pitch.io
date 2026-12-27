@@ -38,6 +38,7 @@ object Icons {
     val Edit = icon("M5 19 V15.5 L15.5 5 L19 8.5 L8.5 19 Z")
     val Plus = icon("M12 5 V19 M5 12 H19")
     val Down = icon("M6 9.5 L12 15.5 L18 9.5")
+    val Download = icon("M12 4 V15 M7 10.5 L12 15.5 L17 10.5 M5 20 H19")
     val Next = icon("M9 6 L15 12 L9 18")
     val Mic = icon("M9 6 C9 2 15 2 15 6 V11 C15 15 9 15 9 11 Z M5.5 11 C5.5 19.5 18.5 19.5 18.5 11 M12 17.5 V21")
     val Papers = icon("M8 4 H15 L19 8 V17 H8 Z M15 4 V8 H19 M5 8 V20 H15")

@@ -42,7 +42,7 @@ class AiCoach(private val http: Http) {
 
     private suspend fun send(action: String, key: String, body: String): HttpReply {
         val reply = try {
-            http.postJson("$MODEL:$action", mapOf("x-goog-api-key" to key.trim()), body)
+            http.send("$MODEL:$action", mapOf("x-goog-api-key" to key.trim()), body)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) { // A failed fetch isn't an Exception in the browser.

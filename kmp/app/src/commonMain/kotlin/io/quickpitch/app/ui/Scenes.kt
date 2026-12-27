@@ -294,7 +294,7 @@ fun Poster(
     Column(modifier.clip(Shapes.poster).background(skin.ground).pointerInput(puppet) { detectTapGestures { puppet.poke(); tapped() } }) {
         // Above the scenery, which is free to run up behind it.
         Column(Modifier.zIndex(1f).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 22.dp, bottom = 10.dp)) {
-            Text(name, style = title, color = skin.on)
+            OneLine(name, style = title, color = skin.on)
             Text(tagline, Modifier.padding(top = 6.dp), color = skin.on)
         }
         Scene(modeId, puppet, Modifier.weight(1f).fillMaxWidth(), up = up)

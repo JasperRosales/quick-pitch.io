@@ -3,6 +3,7 @@ package io.quickpitch.app.screens
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -44,6 +46,7 @@ import io.quickpitch.app.AppState
 import io.quickpitch.app.Screen
 import io.quickpitch.app.sharedPoster
 import io.quickpitch.app.ui.Emblem
+import io.quickpitch.app.ui.Expand
 import io.quickpitch.app.ui.IconButton
 import io.quickpitch.app.ui.Icons
 import io.quickpitch.app.ui.LineButton
@@ -52,7 +55,9 @@ import io.quickpitch.app.ui.Page
 import io.quickpitch.app.ui.Poster
 import io.quickpitch.app.ui.Settle
 import io.quickpitch.app.ui.SolidButton
+import io.quickpitch.app.ui.OneLine
 import io.quickpitch.app.ui.TopBar
+import io.quickpitch.app.ui.skinOf
 import io.quickpitch.core.Modes
 import kotlin.math.abs
 import kotlinx.coroutines.launch
@@ -70,12 +75,14 @@ fun PitchTab(app: AppState) {
     val settings by app.library.settings.collectAsState()
     var chosen by rememberSaveable { mutableStateOf(settings.lastMode) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth > 760.dp
+        val wide = maxWidth > 600.dp && maxWidth > maxHeight || maxWidth > 760.dp
+        val low = maxHeight < 480.dp
         Page(maxWidth = if (wide) 1240 else 600) {
             TopBar("Quick Pitch.io") {
                 IconButton(Icons.Settings, "Settings") { app.open(Screen.Preferences) }
             }
-            if (wide) Wall(chosen) { chosen = it } else Deck(chosen) { chosen = it }
+            Expand(app.updates.release != null && !app.updates.hidden) { UpdateBar(app, Modifier.widthIn(max = 600.dp).padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) { app.updates.hide() } }
+            if (wide) Wall(chosen, low) { chosen = it } else Deck(chosen) { chosen = it }
             Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LineButton("My topic", Modifier.weight(1f)) {
                     app.open(Screen.Setup(chosen.takeIf { it != ANY } ?: settings.lastMode))
@@ -130,9 +137,9 @@ private fun ColumnScope.Deck(chosen: String, onSelect: (String) -> Unit) {
     }
 }
 
-/** With room to spare, all the posters hang side by side. */
+/** With room to spare, all the posters hang side by side. A phone on its side is too [low] for them, so it gets labels. */
 @Composable
-private fun ColumnScope.Wall(chosen: String, onSelect: (String) -> Unit) {
+private fun ColumnScope.Wall(chosen: String, low: Boolean, onSelect: (String) -> Unit) {
     Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
         for (row in choices.chunked(4)) Row(Modifier.weight(1f)) {
             for (choice in row) {
@@ -142,9 +149,18 @@ private fun ColumnScope.Wall(chosen: String, onSelect: (String) -> Unit) {
                     Modifier.weight(1f).fillMaxHeight()
                         .selectable(picked, remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onSelect(choice.id) }
                         .semantics { contentDescription = choice.name }
-                        .border(3.dp, Look.colors.ink.copy(alpha = ring), RoundedCornerShape(34.dp)).padding(7.dp),
+                        .border(3.dp, Look.colors.ink.copy(alpha = ring), RoundedCornerShape(if (low) 24.dp else 34.dp)).padding(if (low) 5.dp else 7.dp),
                 ) {
-                    Poster(
+                    if (low) {
+                        val skin = skinOf(choice.modeId)
+                        Row(
+                            Modifier.fillMaxSize().then(if (picked) Modifier.sharedPoster() else Modifier).clip(RoundedCornerShape(19.dp)).background(skin.ground).padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Emblem(choice.modeId, size = 34.dp)
+                            OneLine(choice.name, Modifier.padding(start = 8.dp), Look.type.heading, skin.on)
+                        }
+                    } else Poster(
                         choice.modeId, choice.name, choice.tagline, alive = picked,
                         modifier = Modifier.fillMaxSize().then(if (picked) Modifier.sharedPoster() else Modifier),
                         title = Look.type.poster.copy(fontSize = 32.sp, lineHeight = 36.sp),

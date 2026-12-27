@@ -25,10 +25,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +45,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.quickpitch.app.AppState
+import io.quickpitch.app.OnBack
 import io.quickpitch.app.Screen
 import io.quickpitch.app.rememberFilePicker
 import io.quickpitch.app.ui.DeleteButton
@@ -92,7 +96,7 @@ fun MaterialsTab(app: AppState) {
                     Column(Modifier.animateItem().press { app.open(Screen.MaterialView(material.id)) }) {
                         MaterialThumb(material, Modifier.fillMaxWidth().aspectRatio(1.25f))
                         Text(material.title, Modifier.padding(top = 10.dp), style = Look.type.heading.copy(fontSize = 15.sp, lineHeight = 21.sp), maxLines = 2)
-                        Text(describe(material), Modifier.padding(top = 2.dp), style = Look.type.small, color = Look.colors.soft)
+                        Text(remember(material) { describe(material) }, Modifier.padding(top = 2.dp), style = Look.type.small, color = Look.colors.soft)
                     }
                 }
             }
@@ -159,7 +163,7 @@ fun MaterialScreen(app: AppState, id: String) {
             item {
                 MaterialThumb(material, Modifier.fillMaxWidth().height(190.dp))
                 Text(material.title, Modifier.padding(top = 18.dp), style = Look.type.poster.copy(fontSize = 30.sp, lineHeight = 36.sp))
-                Text(describe(material), Modifier.padding(top = 6.dp, bottom = 18.dp), color = Look.colors.soft)
+                Text(remember(material) { describe(material) }, Modifier.padding(top = 6.dp, bottom = 18.dp), color = Look.colors.soft)
             }
             itemsIndexed(material.segments) { i, segment ->
                 Panel(Modifier.padding(bottom = 10.dp)) {
@@ -174,14 +178,27 @@ fun MaterialScreen(app: AppState, id: String) {
     }
 }
 
+/** Android crashes if an app asks it to remember much more than this. */
+private val LongText = Saver<MutableState<String>, String>({ state -> state.value.takeIf { it.length < 100_000 } }, { mutableStateOf(it) })
+
 @Composable
 fun EditorScreen(app: AppState, id: String?) {
     val existing = app.library.materials.value.firstOrNull { it.id == id }
     var title by rememberSaveable { mutableStateOf(existing?.title.orEmpty()) }
-    var text by rememberSaveable { mutableStateOf(existing?.let { Importer.asText(it.segments) }.orEmpty()) }
+    val before = remember { existing?.let { Importer.asText(it.segments) }.orEmpty() }
+    var text by rememberSaveable(saver = LongText) { mutableStateOf(before) }
     val words = countWords(text)
+    val unsaved = words > 0 && (text != before || title != existing?.title.orEmpty())
+    var warned by remember { mutableStateOf(false) }
+    fun leave() {
+        if (!unsaved || warned) return app.back()
+        warned = true
+        app.notice = "This isn't saved yet. Go back again to leave without saving."
+    }
+    LaunchedEffect(text, title) { warned = false }
+    OnBack(unsaved && !warned, ::leave)
     Page {
-        TopBar(if (existing == null) "New script" else "Edit script", onBack = app::back)
+        TopBar(if (existing == null) "New script" else "Edit script", onBack = ::leave)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
             Field(title, { title = it }, "Title", Modifier.fillMaxWidth(), style = Look.type.title)
             Field(

@@ -63,12 +63,12 @@ jobs:
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           BUILD_NUMBER: ${{ github.run_number }}
-        run: ./gradlew --no-daemon --continue :core:jvmTest :app:jvmTest :androidApp:assembleRelease :androidApp:bundleRelease "-PbuildNumber=$BUILD_NUMBER"
+        run: ./gradlew --no-daemon --continue :core:jvmTest :app:jvmTest :androidApp:assembleDirectRelease :androidApp:bundlePlayRelease "-PbuildNumber=$BUILD_NUMBER"
 
       - name: Collect the APK
         run: |
           mkdir dist
-          cp kmp/androidApp/build/outputs/apk/release/androidApp-release.apk dist/quick-pitch.apk
+          cp kmp/androidApp/build/outputs/apk/direct/release/androidApp-direct-release.apk dist/quick-pitch.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -81,7 +81,7 @@ jobs:
         if: steps.key.outputs.signed == 'true'
         with:
           name: quick-pitch-google-play
-          path: kmp/androidApp/build/outputs/bundle/release/androidApp-release.aab
+          path: kmp/androidApp/build/outputs/bundle/playRelease/androidApp-play-release.aab
           if-no-files-found: error
 
   release:
@@ -105,8 +105,10 @@ jobs:
         run: |
           {
             echo "**Android 7 or newer:** download **quick-pitch.apk** below and open it. Your phone will ask you to allow installs from your browser."
-            if [ "$SIGNED" != "true" ]; then
-              echo
+            echo
+            if [ "$SIGNED" = "true" ]; then
+              echo "If your phone won't install it over an older version, uninstall that one first, which deletes the pitches saved in it. After this, the app updates itself with one tap."
+            else
               echo "This Android build has a temporary signing key. To move to another version, uninstall this one first, which deletes the pitches saved in it."
             fi
             echo

@@ -43,6 +43,9 @@ class PitchRun(private val app: AppState, val plan: Plan) {
     private var since: TimeMark? = null
     private var job: Job? = null
 
+    /** The app isn't on screen, so there is nobody to start the clock for. */
+    private var away = false
+
     /** Seconds on the clock, not counting pauses. Read it inside a frame loop. */
     fun elapsed(): Float = banked + (since?.elapsedNow()?.toDouble(DurationUnit.SECONDS)?.toFloat() ?: 0f)
 
@@ -58,7 +61,7 @@ class PitchRun(private val app: AppState, val plan: Plan) {
                 count = n
                 delay(COUNT_MILLIS)
             }
-            go()
+            if (away) phase = Phase.Paused else go()
         }
     }
 
@@ -76,6 +79,14 @@ class PitchRun(private val app: AppState, val plan: Plan) {
         app.platform.mic.pause()
         phase = Phase.Paused
     }
+
+    /** A phone cuts the microphone off in the background, so the clock stops too. */
+    fun leave() {
+        away = true
+        pause()
+    }
+
+    fun comeBack() { away = false }
 
     fun resume() {
         if (phase == Phase.Paused) go()
@@ -100,7 +111,7 @@ class PitchRun(private val app: AppState, val plan: Plan) {
             val recorded = problem == null && app.library.settings.value.keepAudio
             if (seconds < MIN_SECONDS) {
                 if (recorded) app.forget(Library.audioKey(id))
-                app.back()
+                app.drop()
                 app.notice = "That was under $MIN_SECONDS seconds, so it wasn't saved."
                 return@launch
             }
@@ -123,8 +134,8 @@ class PitchRun(private val app: AppState, val plan: Plan) {
     }
 
     fun restart() {
-        abandon()
-        app.perform(plan, replacing = true)
+        if (phase == Phase.Saving) return
+        app.perform(plan, replacing = true, from = this)
     }
 
     private companion object {

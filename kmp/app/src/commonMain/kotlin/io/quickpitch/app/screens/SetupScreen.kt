@@ -59,6 +59,7 @@ import io.quickpitch.app.ui.Icon
 import io.quickpitch.app.ui.Icons
 import io.quickpitch.app.ui.Look
 import io.quickpitch.app.ui.Mood
+import io.quickpitch.app.ui.OneLine
 import io.quickpitch.app.ui.Page
 import io.quickpitch.app.ui.Panel
 import io.quickpitch.app.ui.PanelTitle
@@ -108,7 +109,7 @@ fun SetupScreen(app: AppState, initialMode: String, initialMaterial: String?) {
                 }
                 Spout(Mood.Idle, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 8.dp).size(132.dp, 158.dp), outfitOf(mode.id), skin.on, puppet = puppet)
                 Field(
-                    topic, { topic = it }, material?.title ?: "What are you pitching?",
+                    topic, { topic = it }, material?.title ?: "What's your pitch?",
                     Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 14.dp), style = Look.type.title.copy(fontSize = 26.sp, lineHeight = 34.sp), color = skin.on,
                 )
             }
@@ -182,7 +183,7 @@ private fun ModePicker(mode: Mode, onSelect: (Mode) -> Unit) {
                     },
                     size = 56.dp,
                 )
-                Text(option.name, Modifier.padding(top = 6.dp), style = if (picked) Look.type.small.copy(fontWeight = FontWeight.SemiBold) else Look.type.small, color = if (picked) Look.colors.ink else Look.colors.soft, maxLines = 1)
+                OneLine(option.name, Modifier.padding(top = 6.dp), if (picked) Look.type.small.copy(fontWeight = FontWeight.SemiBold) else Look.type.small, if (picked) Look.colors.ink else Look.colors.soft)
             }
         }
     }

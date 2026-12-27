@@ -80,7 +80,7 @@ private object BrowserPlayer : AudioPlayer {
 }
 
 private val browserHttp = Http { url, headers, body ->
-    val reply = postJson(url, JsonObject(headers.mapValues { JsonPrimitive(it.value) }).toString(), body).await<JsString>().toString()
+    val reply = send(url, JsonObject(headers.mapValues { JsonPrimitive(it.value) }).toString(), body).await<JsString>().toString()
     HttpReply(reply.substringBefore('\n').toInt(), reply.substringAfter('\n'))
 }
 

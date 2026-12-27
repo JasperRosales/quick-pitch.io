@@ -2,6 +2,7 @@ package io.quickpitch.app
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
@@ -30,10 +31,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,9 +47,13 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import io.quickpitch.app.screens.EditorScreen
 import io.quickpitch.app.screens.HistoryTab
 import io.quickpitch.app.screens.MaterialScreen
@@ -65,6 +75,7 @@ import io.quickpitch.app.ui.Settle
 import io.quickpitch.app.ui.Text
 import io.quickpitch.app.ui.paperColor
 import io.quickpitch.app.ui.watchKeyboard
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val LocalShared = compositionLocalOf<Pair<SharedTransitionScope, AnimatedVisibilityScope>?> { null }
@@ -124,14 +135,34 @@ fun App(app: AppState) {
                     contentKey = { (depth, screen) -> depth to key(screen) },
                 ) { (depth, screen) ->
                     CompositionLocalProvider(LocalShared provides (this@SharedTransitionLayout to this@AnimatedContent)) {
-                        keeper.SaveableStateProvider("$depth ${key(screen)}") { Show(app, screen) }
+                        var settled by remember { mutableStateOf(transition.currentState == EnterExitState.Visible) }
+                        LaunchedEffect(Unit) {
+                            delay(DOUBLE_TAP_MS)
+                            settled = true
+                        }
+                        val leaving = transition.targetState == EnterExitState.PostExit
+                        Box(if (leaving || !settled) Modifier.ignoreTouch() else Modifier) {
+                            val name = "$depth ${key(screen)}"
+                            keeper.SaveableStateProvider(name) { Show(app, screen) }
+                            // Only screens you can go back to are remembered. A closed one starts afresh next time.
+                            DisposableEffect(name) { onDispose { if (!app.holds(depth, screen)) keeper.removeState(name) } }
+                        }
                     }
                 }
             }
-            Notice(app.notice, { app.notice = null }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing))
+            // Below the top bar, so it never sits on the way back.
+            Notice(app.notice, { app.notice = null }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 56.dp))
         }
         OnBack(app.canGoBack) { app.back() }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { app.updates.check(asked = false) }
     }
+}
+
+private const val DOUBLE_TAP_MS = 250L
+
+/** While one screen gives way to another, the second half of a double tap could land on either. */
+private fun Modifier.ignoreTouch(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() } }
 }
 
 private fun key(screen: Screen): String = when (screen) {

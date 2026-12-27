@@ -17,7 +17,7 @@ These are left out of your phone's system backup, so they aren't copied to your 
 
 ## What is sent, and when
 
-Nothing is sent unless you use Gemini, which is optional.
+Nothing about you or your pitches is sent unless you use Gemini, which is optional.
 
 - When you connect a Gemini key, the app sends that key to Google to check that it works.
 - When you tap **Ask Gemini for a second opinion**, the app sends Google the transcript of that pitch, its topic and mode, the side you argued in a debate, and your timing, pace and filler word count. Your recording is never sent.
@@ -25,6 +25,8 @@ Nothing is sent unless you use Gemini, which is optional.
 This goes straight from your device to Google over an encrypted connection, using your own key. Google handles it under the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [Google's privacy policy](https://policies.google.com/privacy). With a free key, Google may use what you send to improve its products, and people may review it, so don't include anything confidential.
 
 While you connect Gemini, the app reads your clipboard to find the key you copied. It looks only after you've tapped **Get my free key** or **Paste my key**, and it ignores anything that doesn't look like a key. An iPhone asks you before it lets the app look.
+
+The Android version you download from the website and the iPhone version ask GitHub for the newest version number, so they can offer you an update. If you tap **Update**, the Android app downloads it from GitHub. GitHub can see ordinary visit details such as your IP address, but nothing about you or your pitches. The Google Play version doesn't do this.
 
 If you use the web version, the site that hosts it can see ordinary visit details such as your IP address.
 

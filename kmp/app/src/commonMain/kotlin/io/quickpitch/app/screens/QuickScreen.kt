@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.quickpitch.app.AppState
 import io.quickpitch.app.Plan
+import io.quickpitch.app.Screen
 import io.quickpitch.app.sharedPoster
 import io.quickpitch.app.sharedTopic
 import io.quickpitch.app.ui.Icons
@@ -98,7 +99,8 @@ fun QuickScreen(app: AppState, modeId: String?) {
     var landed by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
 
-    fun start() = app.perform(Plan(mode.id, deal.prompt.topic, deal.prompt.stance, seconds, quick = true), replacing = true)
+    // The thinking time keeps running while this screen slides away.
+    fun start() = if (app.screen !is Screen.Quick) Unit else app.perform(Plan(mode.id, deal.prompt.topic, deal.prompt.stance, seconds, quick = true), replacing = true)
 
     LaunchedEffect(Unit) { app.warmUp() }
     LaunchedEffect(deal) {

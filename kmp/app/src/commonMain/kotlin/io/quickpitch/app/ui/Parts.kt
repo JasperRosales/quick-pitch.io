@@ -46,6 +46,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -107,6 +109,15 @@ fun Text(
     maxLines: Int = Int.MAX_VALUE,
 ) {
     BasicText(text, modifier, style.merge(color = color, textAlign = align ?: TextAlign.Unspecified), overflow = TextOverflow.Ellipsis, maxLines = maxLines)
+}
+
+/** One line that gets smaller before it gets cut off, for labels that must stay whole with large text turned on. */
+@Composable
+fun OneLine(text: String, modifier: Modifier = Modifier, style: TextStyle = Look.type.strong, color: Color = Look.colors.ink) {
+    BasicText(
+        text, modifier, style.merge(color = color), overflow = TextOverflow.Ellipsis, softWrap = false, maxLines = 1,
+        autoSize = TextAutoSize.StepBased(style.fontSize * .5f, style.fontSize, .5.sp),
+    )
 }
 
 /** Keeps the page readable on wide windows and clear of notches and keyboards. */
@@ -174,7 +185,7 @@ fun SolidButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, tint = on, size = 20.dp)
-        Text(text, style = Look.type.strong, color = on, maxLines = 1)
+        OneLine(text, Modifier.weight(1f, fill = false), color = on)
     }
 }
 
@@ -186,7 +197,7 @@ fun LineButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? =
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, size = 20.dp)
-        Text(text, style = Look.type.strong, maxLines = 1)
+        OneLine(text, Modifier.weight(1f, fill = false))
     }
 }
 

@@ -1,9 +1,13 @@
 package io.quickpitch.core
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
 
 /**
@@ -20,10 +24,20 @@ class Library(private val store: Store) {
     val sessions: StateFlow<List<Session>> = _sessions.asStateFlow()
     val settings: StateFlow<Settings> = _settings.asStateFlow()
 
+    /** Two quick changes to one file would otherwise trip over each other's draft and lose both. */
+    private val writing = Mutex()
+
     suspend fun load() {
         _settings.value = read(SETTINGS, Settings.serializer()) ?: Settings()
         _materials.value = readAll(MATERIALS, Material.serializer()).sortedByDescending { it.createdAt }
         _sessions.value = readAll(SESSIONS, Session.serializer()).sortedByDescending { it.createdAt }
+        sweep()
+    }
+
+    /** Closing the app in the middle of a pitch leaves a recording with no pitch to delete it from. */
+    private suspend fun sweep() {
+        val kept = store.list(SESSIONS).mapTo(mutableSetOf()) { it.substringBefore('.') }
+        for (file in store.list(AUDIO)) if (file.substringBefore('.') !in kept) store.delete("$AUDIO/$file")
     }
 
     suspend fun save(material: Material) {
@@ -43,13 +57,15 @@ class Library(private val store: Store) {
 
     suspend fun delete(material: Material) {
         _materials.update { list -> list.filter { it.id != material.id } }
-        store.delete("$MATERIALS/${material.id}.json")
+        writing.withLock { store.delete("$MATERIALS/${material.id}.json") }
     }
 
     suspend fun delete(session: Session) {
         _sessions.update { list -> list.filter { it.id != session.id } }
-        store.delete("$SESSIONS/${session.id}.json")
-        store.delete(audioKey(session.id))
+        writing.withLock {
+            store.delete("$SESSIONS/${session.id}.json")
+            store.delete(audioKey(session.id))
+        }
     }
 
     /** The attempt before [session] at the same topic, to show whether it got better. */
@@ -62,15 +78,17 @@ class Library(private val store: Store) {
 
     /** One unreadable file must not take the rest of the history with it. */
     private suspend fun <T> read(key: String, serializer: KSerializer<T>): T? =
-        store.read(key)?.let { bytes -> runCatching { json.decodeFromString(serializer, bytes.decodeToString()) }.getOrNull() }
+        store.read(key)?.let { bytes -> withContext(Dispatchers.Default) { runCatching { json.decodeFromString(serializer, bytes.decodeToString()) }.getOrNull() } }
 
-    private suspend fun <T> write(key: String, serializer: KSerializer<T>, value: T) =
-        store.write(key, json.encodeToString(serializer, value).encodeToByteArray())
+    private suspend fun <T> write(key: String, serializer: KSerializer<T>, value: T) = writing.withLock {
+        store.write(key, withContext(Dispatchers.Default) { json.encodeToString(serializer, value).encodeToByteArray() })
+    }
 
     companion object {
         private const val SETTINGS = "settings.json"
         private const val MATERIALS = "materials"
         private const val SESSIONS = "sessions"
-        fun audioKey(sessionId: String) = "audio/$sessionId.wav"
+        private const val AUDIO = "audio"
+        fun audioKey(sessionId: String) = "$AUDIO/$sessionId.wav"
     }
 }

@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import io.quickpitch.app.AppState
+import io.quickpitch.app.Stage
 import io.quickpitch.app.ui.Icons
 import io.quickpitch.app.ui.LineButton
 import io.quickpitch.app.ui.Look
@@ -47,8 +48,15 @@ fun SettingsScreen(app: AppState) {
                 Segments(listOf(true, false), settings.keepAudio, { if (it) "Keep" else "Don't keep" }, track = Look.colors.paper) { value -> app.update { it.copy(keepAudio = value) } }
             }
             GeminiPanel(app)
-            Setting(Icons.Lock, "Privacy", "Speech is recognized on this device. Nothing is uploaded unless you ask Gemini for an opinion, and then only the transcript, topic and timing. With a free Gemini key, Google may use what you send to improve its products.") {
+            Setting(Icons.Lock, "Privacy", "Speech is recognized on this device. Nothing is uploaded unless you ask Gemini for an opinion, and then only the transcript, topic and timing. With a free Gemini key, Google may use what you send to improve its products." +
+                (if (app.updates.version != null) " The app also asks GitHub if there is a newer version, and says nothing about you." else "")) {
                 LineButton("Read the privacy policy", Modifier.fillMaxWidth(), fill = Look.colors.paper) { runCatching { browser.openUri(PRIVACY_PAGE) }.onFailure { app.notice = "Couldn't open your browser." } }
+            }
+            app.updates.version?.let { version ->
+                Setting(Icons.Download, "Version $version", app.updates.note.takeIf { app.updates.release == null }) {
+                    if (app.updates.release != null) UpdateBar(app)
+                    else LineButton(if (app.updates.stage == Stage.Checking) "Checking" else "Check for updates", Modifier.fillMaxWidth(), fill = Look.colors.paper) { app.updates.check(asked = true) }
+                }
             }
             Spacer(Modifier.height(8.dp))
         }

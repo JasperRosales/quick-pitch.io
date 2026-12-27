@@ -95,6 +95,13 @@ private object Silent : AudioPlayer {
     override fun release() = Unit
 }
 
+/** Keeps a picture of the screen in build/screens. */
+internal fun ComposeUiTest.saveShot(name: String) {
+    waitForIdle()
+    val bitmap = onRoot().captureToImage().asSkiaBitmap()
+    File("build/screens").apply { mkdirs() }.resolve("$name.png").writeBytes(assertNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes)
+}
+
 class AppFlowTest {
     private val folder = Files.createTempDirectory("quickpitch").toFile()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -109,11 +116,7 @@ class AppFlowTest {
         Platform(store, ScriptedMic(scope, problem), Silent, http, { clipboard }) { "26 Dec 2026" }, scope,
     )
 
-    private fun ComposeUiTest.shot(name: String) {
-        waitForIdle()
-        val bitmap = onRoot().captureToImage().asSkiaBitmap()
-        File("build/screens").apply { mkdirs() }.resolve("$name.png").writeBytes(assertNotNull(Image.makeFromBitmap(bitmap).encodeToData(EncodedImageFormat.PNG)).bytes)
-    }
+    private fun ComposeUiTest.shot(name: String) = saveShot(name)
 
     private fun ComposeUiTest.waitFor(text: String, millis: Long = 8000) = waitUntil("\"$text\" on screen", millis) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
     private fun ComposeUiTest.tap(text: String) = onNodeWithText(text).performClick()

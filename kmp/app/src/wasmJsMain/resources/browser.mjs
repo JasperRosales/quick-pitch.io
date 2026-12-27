@@ -193,8 +193,10 @@ export function pickFile(accept, onPicked, onFailed) {
   input.click()
 }
 
-export async function postJson(url, headers, body) {
-  const reply = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...JSON.parse(headers) }, body })
+export async function send(url, headers, body) {
+  const post = body == null ? {} : { method: 'POST', body }
+  const type = body == null ? {} : { 'Content-Type': 'application/json' }
+  const reply = await fetch(url, { ...post, headers: { ...type, ...JSON.parse(headers) } })
   return reply.status + '\n' + (await reply.text())
 }
 

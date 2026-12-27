@@ -54,6 +54,6 @@ interface AudioPlayer {
 class HttpReply(val status: Int, val body: String)
 
 fun interface Http {
-    /** Throws when the network can't be reached. */
-    suspend fun postJson(url: String, headers: Map<String, String>, body: String): HttpReply
+    /** Posts [body] as JSON, or just reads when there is none. Throws when the network can't be reached. */
+    suspend fun send(url: String, headers: Map<String, String>, body: String?): HttpReply
 }

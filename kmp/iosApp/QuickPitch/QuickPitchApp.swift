@@ -26,7 +26,8 @@ final class PitchController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = UIColor(named: "LaunchGround")
-        let app = IosPlatformKt.quickPitch(speech: Vosk(), clip: Self.clip) { [weak self] dark in self?.dark = dark.boolValue }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        let app = IosPlatformKt.quickPitch(speech: Vosk(), clip: Self.clip, version: version) { [weak self] dark in self?.dark = dark.boolValue }
         addChild(app)
         app.view.frame = view.bounds
         app.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]

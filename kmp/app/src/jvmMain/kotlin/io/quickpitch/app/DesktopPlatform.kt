@@ -24,6 +24,7 @@ import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.Clip
 import javax.sound.sampled.TargetDataLine
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -34,7 +35,7 @@ fun desktopPlatform(folder: File): Platform {
     }
     return Platform(
         store = store,
-        mic = VoskMic(model, store::file) { withContext(Dispatchers.IO) { runCatching { LineSource() } } },
+        mic = VoskMic(model, store::file) { withContext(NonCancellable) { withContext(Dispatchers.IO) { runCatching { LineSource() } } } },
         player = ClipPlayer(store),
         http = jvmHttp,
         readClipboard = { withContext(Dispatchers.IO) { runCatching { Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String }.getOrNull() } },

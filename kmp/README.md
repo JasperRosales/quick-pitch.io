@@ -31,7 +31,7 @@ Needs JDK 17 or newer. Android also needs the Android SDK.
 
 | Target | Command |
 | --- | --- |
-| Android | `./gradlew :androidApp:installRelease` |
+| Android | `./gradlew :androidApp:installDirectRelease` |
 | iPhone | On a Mac, open `iosApp/iosApp.xcodeproj` in Xcode, choose your team under Signing & Capabilities, and press Run |
 | Desktop | `./gradlew :app:run` |
 | Desktop installer | `./gradlew :app:packageDistributionForCurrentOS` |
@@ -59,6 +59,12 @@ With a free Apple ID, [Apple makes the app stop opening after 7 days](https://de
 
 Every push to `main` that changes the app runs the tests, builds the Android and iPhone apps and publishes both as a new release. The latest one is always at [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest). The workflow is `.github/workflows/android-release.yml`, and you can also start it by hand from the Actions tab, where it is called **Release**. The iPhone part is in `iphone.yml` next to it. That one also runs on other branches, without publishing, and keeps pictures of the app running.
 
+### How updates reach people
+
+- **Android, from GitHub:** when a newer release is out, a bar on the home screen offers it. One tap downloads the APK, checks it against GitHub's checksum and opens the phone's installer. The first time, Android asks the person to allow installs from Quick Pitch. This only works between releases with the same signing key, so set one up first. Until then the bar opens the website instead.
+- **Android, from Google Play:** Google updates it. Apps there aren't allowed to update themselves, so that build leaves all of this out. The two builds are the `direct` and `play` flavors in `androidApp`.
+- **iPhone:** Apple doesn't let an app install anything, so the bar opens the website with the steps.
+
 ### Set up the Android signing key once
 
 Android only installs an update that has the same key as the version already on the phone. Until you add a key, each release gets a temporary one, so people have to uninstall before they can move to the next version.
@@ -79,7 +85,7 @@ Android only installs an update that has the same key as the version already on 
 
 Google Play takes an app bundle (`.aab`), not an APK. Once the signing key is set up, every run of the workflow also keeps one: open the run in the Actions tab and download `quick-pitch-google-play` under Artifacts. Each run has a higher version number than the last, which Google Play requires.
 
-To build one yourself, set `ANDROID_KEYSTORE_FILE` and `ANDROID_KEYSTORE_PASSWORD`, then run `./gradlew :androidApp:bundleRelease -PbuildNumber=<a number higher than the last upload>`.
+To build one yourself, set `ANDROID_KEYSTORE_FILE` and `ANDROID_KEYSTORE_PASSWORD`, then run `./gradlew :androidApp:bundlePlayRelease -PbuildNumber=<a number higher than the last upload>`.
 
 The app and its Google Play listing both link to [PRIVACY.md](../PRIVACY.md). Update it whenever the app starts to store or send something new.
 
@@ -108,4 +114,4 @@ To add a mode, add an entry to `core/src/commonMain/kotlin/io/quickpitch/core/Mo
 - Structure is judged by listening for typical phrases, so an unusual wording can be missed.
 - The recogniser drops some "um"s, so treat the filler count as a minimum.
 - Slides show their text and notes, not their pictures.
-- Google Play takes an app bundle, not an APK. Build one with `./gradlew :androidApp:bundleRelease`.
+- Google Play takes an app bundle, not an APK. Build one with `./gradlew :androidApp:bundlePlayRelease`.

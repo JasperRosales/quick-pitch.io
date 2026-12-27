@@ -69,7 +69,7 @@ class LibraryTest {
         var sent = ""
         var headers = emptyMap<String, String>()
         val answer = """{"scores":[{"category":"Clarity","score":7,"feedback":"Clear."},{"category":"Delivery","score":14,"feedback":"Fast."}],"summary":"Good."}"""
-        val coach = AiCoach { _, h, body -> sent = body; headers = h; HttpReply(200, """{"candidates":[{"content":{"parts":[{"text":${Json.encodeToString(answer)}}]}}]}""") }
+        val coach = AiCoach { _, h, body -> sent = body.orEmpty(); headers = h; HttpReply(200, """{"candidates":[{"content":{"parts":[{"text":${Json.encodeToString(answer)}}]}}]}""") }
         val feedback = coach.review(session, " key ")
         assertEquals("key", headers["x-goog-api-key"])
         assertTrue("we built a thing" in sent)

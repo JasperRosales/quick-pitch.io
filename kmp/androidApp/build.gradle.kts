@@ -36,6 +36,12 @@ android {
         versionName = "1.0.$buildNumber"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
+    // The same app twice: the APK on GitHub updates itself, and the one for Google Play leaves that to Google.
+    flavorDimensions += "store"
+    productFlavors {
+        create("direct") { dimension = "store" }
+        create("play") { dimension = "store" }
+    }
     signingConfigs {
         if (releaseKey != null) create("release") {
             storeFile = file(releaseKey)

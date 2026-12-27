@@ -58,9 +58,13 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
     private val coach = AiCoach(platform.http)
     val gemini = GeminiLink(coach, platform.readClipboard, scope) { key -> update { it.copy(geminiKey = key) } }
 
+    /** The installer covers the app, so it only opens by itself when nobody is in the middle of something. */
+    val updates = Updates(platform.http, platform.updater, scope) { screen == Screen.Home || screen == Screen.Preferences }
+
     private val stack = mutableStateListOf(if (splash) Screen.Splash else Screen.Home)
     val screen: Screen get() = stack.last()
     val depth: Int get() = stack.size
+    internal fun holds(depth: Int, screen: Screen) = stack.getOrNull(depth - 1) == screen
     var tab by mutableStateOf(Tab.Pitch)
 
     var ready by mutableStateOf(false)
@@ -88,6 +92,8 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
     }
 
     fun open(next: Screen) {
+        // The second half of a double tap.
+        if (next == screen) return
         notice = null
         stack += next
     }
@@ -102,8 +108,16 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
             if (tab != Tab.Pitch) tab = Tab.Pitch
             return
         }
+        val run = (screen as? Screen.Stage)?.run
+        // The result is a moment away, and leaving now would keep half of it.
+        if (run?.phase == PitchRun.Phase.Saving) return
+        run?.abandon()
+        drop()
+    }
+
+    /** Takes the top screen away without asking it anything. */
+    internal fun drop() {
         notice = null
-        (screen as? Screen.Stage)?.run?.abandon()
         stack.removeAt(stack.lastIndex)
     }
 
@@ -123,7 +137,10 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
         }
     }
 
-    fun perform(plan: Plan, replacing: Boolean = false) {
+    /** [from] is the pitch being started over, if any. Without it, a double tap could put two on stage at once. */
+    fun perform(plan: Plan, replacing: Boolean = false, from: PitchRun? = null) {
+        if ((screen as? Screen.Stage)?.run !== from) return
+        from?.abandon()
         val next = Screen.Stage(PitchRun(this, plan))
         if (replacing) replace(next) else open(next)
     }
@@ -144,6 +161,11 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
                 withContext(Dispatchers.Default) { Importer.import(file.name, file.bytes, newId(), now()) }
             } catch (e: BadFileException) {
                 notice = e.message
+                return@launch
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) { // A huge file can run the phone out of memory.
+                notice = "That file is too big or too complicated to read."
                 return@launch
             }
             saving(next = { onAdded(material) }) { library.save(material) }
@@ -180,7 +202,8 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
         scope.launch {
             try {
                 val answer = coach.review(session, library.settings.value.geminiKey)
-                saving { library.save(session.copy(ai = answer)) }
+                // Unless it was deleted while Gemini was thinking.
+                if (library.sessions.value.any { it.id == session.id }) saving { library.save(session.copy(ai = answer)) }
             } catch (e: CoachException) {
                 notice = e.message
             } finally {

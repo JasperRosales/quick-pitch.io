@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -74,6 +76,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -150,8 +153,8 @@ private fun Stage(app: AppState, run: PitchRun) {
         run.begin()
         focus.requestFocus()
     }
-    // A phone cuts the microphone off in the background, so stop the clock too.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { run.pause() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { run.leave() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { run.comeBack() }
 
     val skin = skinOf(run.plan.modeId)
     val starting = run.phase == Phase.Opening || run.phase == Phase.Countdown
@@ -199,23 +202,40 @@ private fun Stage(app: AppState, run: PitchRun) {
 private fun Countdown(run: PitchRun, skin: Skin) {
     val puppet = rememberPuppet(Mood.Ready)
     LaunchedEffect(run.count, run.phase) { if (run.phase == Phase.Countdown) puppet.poke() }
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(run.plan.topic, Modifier.fillMaxWidth().sharedTopic(run.plan.topic), style = Look.type.display, color = skin.on, maxLines = 4)
-        run.plan.stance?.let { Text("Arguing ${it.lowercase()}", Modifier.fillMaxWidth().padding(top = 10.dp), style = Look.type.heading, color = skin.on) }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+    val number = @Composable { modifier: Modifier ->
+        BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
+            // As big as fits, whatever text size the phone is set to.
+            val size = with(LocalDensity.current) { minOf(maxHeight * .9f, 150.dp).toSp() }
             if (run.phase == Phase.Opening) {
                 Text("Opening the microphone", Modifier.padding(bottom = 24.dp), color = skin.on)
             } else {
                 AnimatedContent(
                     run.count,
                     transitionSpec = { (scaleIn(tween(480, easing = Settle), 1.7f) + fadeIn(tween(160))) togetherWith (scaleOut(tween(260), .6f) + fadeOut(tween(160))) },
-                ) { Text(it.toString(), style = Look.type.poster.copy(fontSize = 150.sp, lineHeight = 160.sp), color = skin.on) }
+                ) { Text(it.toString(), style = Look.type.poster.copy(fontSize = size, lineHeight = size * 1.07f), color = skin.on) }
             }
         }
-        // Tipped to the brim, because none of the time has gone yet.
-        Spout(Mood.Ready, Modifier.weight(1.5f).fillMaxWidth().padding(bottom = 12.dp), outfitOf(run.plan.modeId), skin.on, fill = { 1f }, puppet = puppet)
+    }
+    // Tipped to the brim, because none of the time has gone yet.
+    val host = @Composable { modifier: Modifier -> Spout(Mood.Ready, modifier.padding(bottom = 12.dp), outfitOf(run.plan.modeId), skin.on, fill = { 1f }, puppet = puppet) }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+        val sideways = isSideways()
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(run.plan.topic, Modifier.fillMaxWidth().sharedTopic(run.plan.topic), style = Look.type.display, color = skin.on, maxLines = if (sideways) 2 else 4)
+            run.plan.stance?.let { Text("Arguing ${it.lowercase()}", Modifier.fillMaxWidth().padding(top = 10.dp), style = Look.type.heading, color = skin.on) }
+            if (sideways) Row(Modifier.weight(1f).fillMaxWidth()) {
+                number(Modifier.weight(1f).fillMaxHeight())
+                host(Modifier.weight(1f).fillMaxHeight())
+            } else {
+                number(Modifier.weight(1f).fillMaxWidth())
+                host(Modifier.weight(1.5f).fillMaxWidth())
+            }
+        }
     }
 }
+
+/** A phone on its side has no height to stack things in, so they go next to each other. */
+private fun BoxWithConstraintsScope.isSideways() = maxHeight < 400.dp && maxWidth > maxHeight
 
 @Composable
 private fun Live(run: PitchRun, elapsed: State<Float>, heard: State<Heard>, skin: Skin, onSpotlight: (Rect) -> Unit) {
@@ -228,36 +248,51 @@ private fun Live(run: PitchRun, elapsed: State<Float>, heard: State<Heard>, skin
         snapshotFlow { section }.collect { if (it != last) haptics.performHapticFeedback(HapticFeedbackType.LongPress); last = it }
     }
     val material = run.plan.material
-    Column(Modifier.fillMaxSize()) {
-        if (material == null) {
-            BoxWithConstraints(Modifier.weight(1.25f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
-                val size = minOf(maxWidth, maxHeight, 420.dp)
-                Spotlight(run, elapsed, heard, skin, Modifier.size(size).onGloballyPositioned { onSpotlight(it.boundsInRoot()) }) {
-                    Column(Modifier.fillMaxSize().padding(size * .11f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Performer(run, elapsed, heard, skin, Modifier.size(size * .4f, size * .42f))
-                        Timer(run, elapsed, Look.type.digits.copy(fontSize = (size.value * .17f).sp, lineHeight = (size.value * .2f).sp, letterSpacing = (-1.5).sp), skin.on)
-                    }
+    val big = @Composable { modifier: Modifier ->
+        BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+            val size = minOf(maxWidth, maxHeight, 420.dp)
+            val digits = with(LocalDensity.current) { Look.type.digits.copy(fontSize = (size * .17f).toSp(), lineHeight = (size * .2f).toSp(), letterSpacing = (size * -.005f).toSp()) }
+            Spotlight(run, elapsed, heard, skin, Modifier.size(size).onGloballyPositioned { onSpotlight(it.boundsInRoot()) }) {
+                Column(Modifier.fillMaxSize().padding(size * .11f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Performer(run, elapsed, heard, skin, Modifier.size(size * .4f, size * .42f))
+                    Timer(run, elapsed, digits, skin.on)
                 }
-            }
-        } else {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Spotlight(run, elapsed, heard, skin, Modifier.size(104.dp).onGloballyPositioned { onSpotlight(it.boundsInRoot()) }) {
-                    Performer(run, elapsed, heard, skin, Modifier.align(Alignment.Center).size(62.dp, 70.dp))
-                }
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Timer(run, elapsed, Look.type.digits.copy(fontSize = 60.sp, lineHeight = 66.sp), Look.colors.ink) }
             }
         }
-        Status(run, heard, skin)
-        Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = dim.value }) {
+    }
+    val guide = @Composable { modifier: Modifier ->
+        Box(modifier.fillMaxWidth().graphicsLayer { alpha = dim.value }) {
             when {
                 material == null -> SectionPrompt(run.mode, section, skin)
                 material.kind == MaterialKind.Slides -> Slides(run, material, skin)
                 else -> Prompter(material, elapsed, heard, run)
             }
         }
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) { if (isSideways()) Row(Modifier.fillMaxSize()) {
+        Column(Modifier.weight(1f)) {
+            big(Modifier.weight(1f))
+            Status(run, heard, skin)
+        }
+        Column(Modifier.weight(1.3f)) {
+            guide(Modifier.weight(1f))
+            if (run.problem == null) Voice(heard, run.phase == Phase.Live, skin.bright)
+            Controls(run, skin)
+        }
+    } else Column(Modifier.fillMaxSize()) {
+        if (material == null) big(Modifier.weight(1.25f)) else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spotlight(run, elapsed, heard, skin, Modifier.size(104.dp).onGloballyPositioned { onSpotlight(it.boundsInRoot()) }) {
+                    Performer(run, elapsed, heard, skin, Modifier.align(Alignment.Center).size(62.dp, 70.dp))
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Timer(run, elapsed, with(LocalDensity.current) { Look.type.digits.copy(fontSize = 60.dp.toSp(), lineHeight = 66.dp.toSp()) }, Look.colors.ink) }
+            }
+        }
+        Status(run, heard, skin)
+        guide(Modifier.weight(1f))
         if (run.problem == null) Voice(heard, run.phase == Phase.Live, skin.bright)
         Controls(run, skin)
-    }
+    } }
 }
 
 private fun loudness(heard: Heard): Float = heard.levels.lastOrNull()?.let { ((it - 25) / 65f).coerceIn(0f, 1f) } ?: 0f
@@ -412,9 +447,9 @@ private fun Slides(run: PitchRun, material: Material, skin: Skin) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             val scope = rememberCoroutineScope()
             fun go(to: Int) { if (to in material.segments.indices) scope.launch { pager.animateScrollToPage(to, animationSpec = tween(380, easing = Settle)) } }
-            IconButton(Icons.Back, "Previous slide", tint = if (run.slide > 0) Look.colors.ink else Look.colors.line) { go(run.slide - 1) }
+            IconButton(Icons.Back, "Previous slide", tint = if (run.slide > 0) Look.colors.ink else Look.colors.line) { go(pager.targetPage - 1) }
             Text("${run.slide + 1} of ${material.segments.size}", Modifier.weight(1f), align = TextAlign.Center, color = Look.colors.soft)
-            IconButton(Icons.Next, "Next slide", tint = if (run.slide < material.segments.lastIndex) Look.colors.ink else Look.colors.line) { go(run.slide + 1) }
+            IconButton(Icons.Next, "Next slide", tint = if (run.slide < material.segments.lastIndex) Look.colors.ink else Look.colors.line) { go(pager.targetPage + 1) }
         }
     }
 }

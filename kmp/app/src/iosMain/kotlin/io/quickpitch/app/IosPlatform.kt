@@ -45,10 +45,10 @@ import platform.darwin.NSObject
 
 /**
  * The whole app as one view controller. [clip] is a recording to use in place of the microphone, for the simulator.
- * [onDark] says when the status bar needs light text.
+ * [version] is this copy's own, if it has to be updated by hand. [onDark] says when the status bar needs light text.
  */
-fun quickPitch(speech: SpeechEngine, clip: String?, onDark: (Boolean) -> Unit): UIViewController {
-    val app = AppState(iosPlatform(speech, clip), MainScope())
+fun quickPitch(speech: SpeechEngine, clip: String?, version: String?, onDark: (Boolean) -> Unit): UIViewController {
+    val app = AppState(iosPlatform(speech, clip, version), MainScope())
     return ComposeUIViewController {
         val settings by app.library.settings.collectAsState()
         val screen = app.screen
@@ -59,7 +59,7 @@ fun quickPitch(speech: SpeechEngine, clip: String?, onDark: (Boolean) -> Unit): 
     }
 }
 
-private fun iosPlatform(speech: SpeechEngine, clip: String?): Platform {
+private fun iosPlatform(speech: SpeechEngine, clip: String?, version: String?): Platform {
     val store = FolderStore()
     val dates = NSDateFormatter().apply {
         dateStyle = NSDateFormatterMediumStyle
@@ -71,8 +71,17 @@ private fun iosPlatform(speech: SpeechEngine, clip: String?): Platform {
         player = FilePlayer(store),
         http = urlSession,
         readClipboard = Clipboard()::read,
+        updater = version?.let(::ByHand),
         formatDate = { dates.stringFromDate(NSDate.dateWithTimeIntervalSince1970(it / 1000.0)) },
     )
+}
+
+/** Apple doesn't let an app install anything, so this can only say that there is a newer version. */
+private class ByHand(override val version: String) : Updater {
+    override val file = "quick-pitch.ipa"
+    override val installs = false
+    override suspend fun download(release: Release, onProgress: (Float) -> Unit): String? = null
+    override fun install() = Unit
 }
 
 /**
@@ -95,10 +104,12 @@ private class Clipboard {
 
 private val urlSession = Http { url, headers, body ->
     val request = NSMutableURLRequest(uRL = NSURL(string = url)).apply {
-        setHTTPMethod("POST")
-        setValue("application/json", forHTTPHeaderField = "Content-Type")
         headers.forEach { (name, value) -> setValue(value, forHTTPHeaderField = name) }
-        setHTTPBody(body.encodeToByteArray().toData())
+        if (body != null) {
+            setHTTPMethod("POST")
+            setValue("application/json", forHTTPHeaderField = "Content-Type")
+            setHTTPBody(body.encodeToByteArray().toData())
+        }
     }
     suspendCancellableCoroutine { waiting ->
         val task = NSURLSession.sharedSession.dataTaskWithRequest(request) { data, response, error ->

@@ -35,6 +35,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -56,17 +57,19 @@ class PermissionGate {
     }
 }
 
-fun androidPlatform(context: Context, permission: PermissionGate): Platform {
+fun androidPlatform(context: Context, permission: PermissionGate, updater: Updater?): Platform {
     val store = FileStore(context.filesDir)
     val model = SpeechModel(File(context.noBackupFilesDir, "speech-model")) { context.assets.open("speech-model.bin") }
     return Platform(
         store = store,
         mic = VoskMic(model, store::file) {
-            if (permission.request(context)) withContext(Dispatchers.IO) { runCatching { MicSource() } } else Result.failure(SecurityException())
+            // Leaving while it opens must not lose track of an open microphone.
+            if (permission.request(context)) withContext(NonCancellable) { withContext(Dispatchers.IO) { runCatching { MicSource() } } } else Result.failure(SecurityException())
         },
         player = FilePlayer(store),
         http = jvmHttp,
         readClipboard = { context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() },
+        updater = updater,
         formatDate = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) },
     )
 }

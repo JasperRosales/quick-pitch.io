@@ -14,9 +14,29 @@ class Platform(
     val http: Http,
     /** The text on the clipboard, or null if there is none or it is off limits. */
     val readClipboard: suspend () -> String?,
+    /** Null where something else keeps the app up to date, such as an app store or a browser. */
+    val updater: Updater? = null,
     /** A short date in the reader's own format. */
     val formatDate: (Long) -> String,
 )
+
+/** How this copy of the app moves to a newer version. */
+interface Updater {
+    /** This copy's own version, such as 1.0.4. */
+    val version: String
+
+    /** The file in each release that is for this device. */
+    val file: String
+
+    /** False if the person has to install it themselves. */
+    val installs: Boolean
+
+    /** Fetches and checks the file. Returns what went wrong, or null. */
+    suspend fun download(release: Release, onProgress: (Float) -> Unit): String?
+
+    /** Hands the downloaded file to the system, which asks the person to confirm. */
+    fun install()
+}
 
 class PickedFile(val name: String, val bytes: ByteArray)
 

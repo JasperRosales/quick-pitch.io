@@ -107,6 +107,7 @@ final class PitchTests: XCTestCase {
         XCTAssert(deck.waitForExistence(timeout: 20), app.debugDescription)
         deck.tap()
         find("Pitch this", within: 20)
+        sleep(2)
         shoot("31-slides")
     }
 
