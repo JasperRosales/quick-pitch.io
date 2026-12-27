@@ -61,37 +61,27 @@ Every push to `main` that changes the app runs the tests, builds the Android and
 
 ### How updates reach people
 
-- **Android, from GitHub:** when a newer release is out, a bar on the home screen offers it. One tap downloads the APK, checks it against GitHub's checksum and opens the phone's installer. The first time, Android asks the person to allow installs from Quick Pitch. This only works between releases with the same signing key, so set one up first. Until then the bar opens the website instead.
+- **Android, from GitHub:** when a newer release is out, a bar on the home screen offers it. One tap downloads the APK, checks it against GitHub's checksum and opens the phone's installer. The first time, Android asks the person to allow installs from Quick Pitch. An APK you build yourself has a different key, so there the bar opens the website instead.
 - **Android, from Google Play:** Google updates it. Apps there aren't allowed to update themselves, so that build leaves all of this out. The two builds are the `direct` and `play` flavors in `androidApp`.
 - **iPhone:** Apple doesn't let an app install anything, so the bar opens the website with the steps.
 
-### Set up the Android signing key once
+### The Android signing key
 
-Android only installs an update that has the same key as the version already on the phone. Until you add a key, each release gets a temporary one, so people have to uninstall before they can move to the next version.
+Android only installs an update that has the same key as the version already on the phone. The workflow takes care of this: its first run makes a key, and every later run signs with the same one. There is nothing to set up.
 
-1. Create the key, and choose a password when it asks. Run this outside the repo folder.
+- **Where it is:** in a draft release called `signing-key`, on the repository's Releases page. GitHub shows drafts only to people who can push to the repository. Don't publish it, because that makes the key public.
+- **Back it up:** download `release.jks` and `password.txt` from that draft and keep them somewhere private. Never commit them. Without the key, nobody can update the app they have.
+- **Put it back, or use your own key:** add two repository secrets, `ANDROID_KEYSTORE` with the text from `base64 -w0 release.jks` and `ANDROID_KEYSTORE_PASSWORD` with the password. The key's alias has to be `quickpitch`. The workflow uses those instead of the draft.
 
-   ```
-   keytool -genkeypair -keystore release.jks -storetype PKCS12 -alias quickpitch -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Quick Pitch"
-   ```
-
-2. Turn the file into text.
-   - Windows PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\release.jks")) | Set-Clipboard`
-   - macOS: `base64 -i release.jks | pbcopy`
-   - Linux: `base64 -w0 release.jks`
-3. On GitHub, open Settings, then Secrets and variables, then Actions. Add two repository secrets: `ANDROID_KEYSTORE` with that text, and `ANDROID_KEYSTORE_PASSWORD` with the password.
+A release stops before it is built if the key is missing, isn't the one that signed the last release, or can be downloaded without signing in. The script is `.github/signing-key.sh`.
 
 ### Google Play
 
-Google Play takes an app bundle (`.aab`), not an APK. Once the signing key is set up, every run of the workflow also keeps one: open the run in the Actions tab and download `quick-pitch-google-play` under Artifacts. Each run has a higher version number than the last, which Google Play requires.
+Google Play takes an app bundle (`.aab`), not an APK. Every run of the workflow also keeps one: open the run in the Actions tab and download `quick-pitch-google-play` under Artifacts. Each run has a higher version number than the last, which Google Play requires.
 
 To build one yourself, set `ANDROID_KEYSTORE_FILE` and `ANDROID_KEYSTORE_PASSWORD`, then run `./gradlew :androidApp:bundlePlayRelease -PbuildNumber=<a number higher than the last upload>`.
 
 The app and its Google Play listing both link to [PRIVACY.md](../PRIVACY.md). Update it whenever the app starts to store or send something new.
-
-### Keep the key safe
-
-Back up `release.jks` and its password somewhere private. Never commit them. If you lose them, nobody can update their installed app.
 
 ## Layout
 
