@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -29,6 +30,7 @@ import io.quickpitch.core.FileStore
 import io.quickpitch.core.Heard
 import io.quickpitch.core.Http
 import io.quickpitch.core.HttpReply
+import io.quickpitch.core.OnlineTopics
 import io.quickpitch.core.Library
 import io.quickpitch.core.MicProblem
 import io.quickpitch.core.PitchMic
@@ -230,8 +232,25 @@ class SturdyTest {
 
     private fun release(version: String, file: String = "quick-pitch.apk") = Http { url, _, body ->
         assertNull(body)
+        if (url == OnlineTopics.URL) return@Http HttpReply(404, "")
         assertTrue(url.endsWith("/releases/latest"))
         HttpReply(200, """{"tag_name":"v$version","assets":[{"name":"$file","size":73400000,"digest":"sha256:ab","browser_download_url":"https://example.com/$file"}]}""")
+    }
+
+    @Test
+    fun quickPitchDealsFromTheOnlineList() = runDesktopComposeUiTest(width = 360, height = 740) {
+        val longest = "The longest topic allowed still has to fit on narrow phones!"
+        assertEquals(OnlineTopics.LONGEST, longest.length)
+        val app = app(Http { _, _, _ -> HttpReply(200, "## Business\n" + (1..5).joinToString("\n") { "- ${longest.dropLast(1)}$it" }) })
+        setContent { App(app) }
+        waitFor("Quick pitch")
+        waitUntil("the list", 5000) { store.file("topics.md").exists() }
+        // Past the spin, but not through the thinking time, which would start the pitch.
+        mainClock.autoAdvance = false
+        runOnUiThread { app.open(Screen.Quick("business")) }
+        mainClock.advanceTimeBy(3000)
+        assertEquals(1, onAllNodes(hasContentDescription(longest.dropLast(1), substring = true)).fetchSemanticsNodes().size)
+        shot("53-online-topic")
     }
 
     @Test

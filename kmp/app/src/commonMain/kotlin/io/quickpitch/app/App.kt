@@ -154,7 +154,7 @@ fun App(app: AppState) {
             Notice(app.notice, { app.notice = null }, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 56.dp))
         }
         OnBack(app.canGoBack) { app.back() }
-        LifecycleEventEffect(Lifecycle.Event.ON_START) { app.updates.check(asked = false) }
+        LifecycleEventEffect(Lifecycle.Event.ON_START) { app.shown() }
     }
 }
 

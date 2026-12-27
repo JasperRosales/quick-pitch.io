@@ -1,0 +1,251 @@
+# Topics
+
+Quick Pitch deals its random topics from this list. To change it, press the pencil on GitHub, edit, and commit to `main`. People get the new list the next time they open the app, with no update to install.
+
+- Put one topic on each line, starting with a dash.
+- Keep each one to 60 characters or fewer. The app skips longer ones, because they don't fit on a small phone.
+- Leave the seven headings as they are, and keep at least five topics under each. With fewer, the app uses the ones it came with.
+- Debate topics should be statements, because the app picks a side to argue.
+
+## Business
+
+- A subscription for fixing things instead of replacing them
+- A quiet café that charges by the hour
+- Lockers that let neighbours lend each other tools
+- An app that turns leftover groceries into dinner plans
+- Solar chargers at every jeepney and bus stop
+- A service that finds students a study partner by subject
+- Laundry pickup built for dormitories
+- Refill stations for shampoo, soap and cooking oil
+- A marketplace for secondhand school uniforms
+- Short courses taught by retired professionals
+- A booking app for barangay courts and halls
+- Umbrellas you can borrow and return anywhere in the city
+- A phone plan that pays you for unused data
+- Meal kits built from local market produce
+- A tool that explains contracts in plain language
+- Flood alerts for motorcycle riders
+- An app that splits bills for housemates automatically
+- Rentable desks inside underused restaurants before noon
+- A health record you carry on your phone, offline
+- Virtual queues for government offices
+- A pet-sitting network of verified neighbours
+- Furniture designed for rooms under ten square metres
+- A savings app that rounds up every purchase
+- Portable cold storage for small fish vendors
+- A map of clean public restrooms with live ratings
+- Micro-insurance for freelancers' laptops
+- Reusable food containers shared by canteens and carinderias
+- A weekend repair café for broken gadgets
+- Affordable rain gear made for delivery riders
+- A shuttle for students who finish class after dark
+- Toys you rent and swap every month
+- An app that finds the cheapest medicine nearby
+- Rooftop gardens run for apartment buildings
+- Spoken recipes for people who can't see well
+
+## Debate
+
+- Homework should be banned
+- Phones should be locked away during class
+- A four-day school week is better for everyone
+- Voting should be mandatory
+- Social media does more harm than good
+- University should be free
+- AI should be allowed in exams
+- Cities should ban private cars downtown
+- Zoos should be closed
+- Uniforms make schools better
+- Remote work beats office work
+- Billionaires should not exist
+- Space exploration is a waste of money
+- Attendance should never affect grades
+- Fast fashion should be taxed heavily
+- Everyone should do a year of community service
+- Celebrities should stay out of politics
+- Plastic packaging should be illegal
+- Competitive sports teach the wrong lessons
+- Children under sixteen should not have social media
+- Tipping should be abolished
+- Group projects do more harm than good
+- Cash should be phased out
+- News should always be free to read
+- Failure is a better teacher than success
+- Nuclear power is the best answer to climate change
+- School should start at nine
+- Exams should be replaced by projects
+- Every student should learn to cook
+- Public transport should be free
+- Nobody should be made to retire
+- Influencers should need a licence
+- Reading fiction matters more than reading the news
+- Robots should pay taxes
+
+## Elevator
+
+- Yourself, to someone you admire
+- Your favourite app, to someone who has never used a phone
+- The best street food in your city
+- A holiday that should exist
+- The most useful thing in your bag
+- Your hometown, to a travel company
+- A book everyone should read
+- A club you would start at your school
+- The skill you're proudest of
+- Walking, as if nobody had heard of it
+- Your dream job, to the person who could give it to you
+- A better way to queue
+- The perfect breakfast
+- A museum about ordinary things
+- Why people should learn your language
+- A robot that does one small thing well
+- Sleeping eight hours
+- A podcast you would host
+- The best seat in any classroom
+- A game you invented as a child
+- Your team, to its first supporter
+- Rainy days
+- A small law that would improve daily life
+- The oldest thing you own
+- A neighbour everyone should meet
+- The best invention nobody talks about
+- A day without screens
+- Your favourite teacher, to a room of strangers
+- A park where there is now a car park
+- The snack that deserves to be famous
+- One habit worth starting tonight
+- A class every school should offer
+
+## Sales
+
+- Sell a pencil to an author
+- Sell ice to a penguin
+- Sell an umbrella in the dry season
+- Sell a single sock
+- Sell an alarm clock to someone who sleeps well
+- Sell yesterday's newspaper
+- Sell a map to someone with a phone
+- Sell a very heavy backpack
+- Sell a chair with three legs
+- Sell silence to a karaoke bar
+- Sell a gym membership to a couch
+- Sell a typewriter to a programmer
+- Sell sunglasses for night time
+- Sell a houseplant to someone who kills houseplants
+- Sell a reusable cup to a coffee shop
+- Sell a bicycle to a taxi driver
+- Sell an empty notebook as a luxury item
+- Sell a flip phone to a teenager
+- Sell handwriting lessons to a doctor
+- Sell a candle to an electrician
+- Sell slow internet
+- Sell a board game to a family that argues
+- Sell a suitcase to someone who never travels
+- Sell one hour of your time
+- Sell a snow shovel in Manila
+- Sell one left glove
+- Sell a watch that is always ten minutes late
+- Sell a blank painting
+- Sell a broken umbrella as art
+- Sell homework to a teacher
+- Sell a night light to an owl
+- Sell an empty box to someone who has everything
+
+## Academic
+
+- Why students remember songs better than lectures
+- Whether naps improve afternoon grades
+- How color changes what people order at a canteen
+- What makes people return a lost wallet
+- The effect of background noise on reading speed
+- Why some group chats go quiet
+- How far people walk before taking a ride
+- Whether handwriting notes beats typing them
+- How trees change the temperature of a street
+- What makes a classroom question easy to answer
+- The real cost of free plastic bags
+- How rumours spread through a school
+- Whether plants grow better with music
+- Why people choose the longer line
+- How screen brightness affects sleep
+- What makes a password memorable and safe
+- How weather changes jeepney ridership
+- Whether deadlines improve quality
+- Why people don't finish online courses
+- How local dialects survive online
+- Detecting crop disease with a phone camera
+- What first-year students wish they had known
+- Why group work succeeds or falls apart
+- How much food a school canteen throws away
+- Whether short breaks help people study longer
+- What makes people trust an online review
+- How traffic noise affects a classroom
+- Whether free Wi-Fi changes where students study
+- How quickly a viral post is forgotten
+- What persuades people to sort their rubbish
+
+## Interview
+
+- Tell me about yourself
+- Describe a time you failed
+- Tell me about a conflict you resolved
+- When did you lead without a title?
+- What is your greatest weakness?
+- Describe a deadline you almost missed
+- Tell me about feedback that was hard to hear
+- Why should we hire you?
+- When did you change your mind about something important?
+- Describe a project you're proud of
+- Tell me about a time you had too much to do
+- When did you help someone else succeed?
+- Describe a decision you made without enough information
+- Tell me about a rule you disagreed with
+- Where do you want to be in five years?
+- Describe a time you learned something fast
+- Tell me about a difficult teammate
+- What would your last team say about you?
+- Describe a time you persuaded someone
+- Why do you want to leave where you are now?
+- Tell me about a time you noticed a problem first
+- What motivates you when nobody is watching?
+- Describe a mistake that taught you something
+- Tell me about a goal you missed
+- When did you have to say no?
+- How do you handle work you find boring?
+- Tell me about a time you worked with very little
+- What would you do in your first month here?
+- Describe a time you had to earn someone's trust
+- When did you ask for help?
+
+## Story
+
+- The longest wait of your life
+- A stranger who helped you
+- Something you broke
+- The first time you felt grown up
+- A meal you will never forget
+- The time you got lost
+- A promise you kept
+- The bravest person you know
+- An object with a history
+- The day everything went wrong
+- A secret talent
+- The best advice you ignored
+- A teacher who changed something
+- Something you lost and found
+- The night the lights went out
+- A small act that mattered
+- The time you almost gave up
+- A place that no longer exists
+- What you wanted to be at seven
+- A goodbye
+- The funniest misunderstanding you've had
+- A rule you broke for a good reason
+- The best day you never planned
+- A sound that takes you back
+- The first thing you bought with your own money
+- A journey that went wrong
+- The friend you almost didn't make
+- Something you never said
+- A day you would live again
+- A photo you keep

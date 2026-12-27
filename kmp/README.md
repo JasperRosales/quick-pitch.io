@@ -5,6 +5,7 @@ Practice pitching out loud and get feedback on every take. One codebase for Andr
 ## What it does
 
 - **Quick pitch.** Deals a random topic, gives you a moment to think, then puts you on stage.
+- **Topics that keep growing.** The app downloads its topic list from [`topics.md`](../topics.md), so new ones reach people without an update. Offline, it uses the last list it got.
 - **Seven modes.** Business, Debate, Elevator, Sales, Academic, Interview and Story. Each has its own topics, time limits, structure, scoring weights and follow-up questions.
 - **Your own material.** Import PowerPoint, Word, PDF, text or Markdown, or write a script in the app. Scripts become a teleprompter that follows your voice. Slides show your speaker notes and record how long you spent on each.
 - **On stage.** Countdown timer split into the parts of the pitch, pause and resume, live pace and filler count.
@@ -95,6 +96,8 @@ The app and its Google Play listing both link to [PRIVACY.md](../PRIVACY.md). Up
 The speech engine is [Vosk](https://alphacephei.com/vosk/). Its iPhone build comes from the [react-native-vosk](https://github.com/riderodd/react-native-vosk) package, which `iosApp/speech.sh` downloads and checks against a known hash.
 
 The speech model is `../public/model.tar.gz`, the file the original web app uses. The build bundles it from there, so keep it if you remove the Next.js app.
+
+To add or change random topics, edit [`topics.md`](../topics.md) on `main`. That doesn't start a release. The app looks for a new list each time it starts, and when you come back to it after six hours. The topics in `Modes.kt` are for people who have never been online.
 
 To add a mode, add an entry to `core/src/commonMain/kotlin/io/quickpitch/core/Modes.kt`. Everything else picks it up. To give it its own look, add a colour to `skins`, an outfit in `outfitOf`, and a scene and small icon in `Scenes.kt`.
 

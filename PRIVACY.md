@@ -28,6 +28,8 @@ While you connect Gemini, the app reads your clipboard to find the key you copie
 
 The Android version you download from the website and the iPhone version ask GitHub for the newest version number, so they can offer you an update. If you tap **Update**, the Android app downloads it from GitHub. GitHub can see ordinary visit details such as your IP address, but nothing about you or your pitches. The Google Play version doesn't do this.
 
+Every version also downloads the list of random topics from GitHub now and then. GitHub can see the same visit details, but nothing about you, the topics you get or your pitches.
+
 If you use the web version, the site that hosts it can see ordinary visit details such as your IP address.
 
 ## Keeping and deleting

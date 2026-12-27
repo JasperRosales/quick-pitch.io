@@ -10,6 +10,7 @@ import io.quickpitch.core.Library
 import io.quickpitch.core.Material
 import io.quickpitch.core.MaterialKind
 import io.quickpitch.core.Modes
+import io.quickpitch.core.OnlineTopics
 import io.quickpitch.core.Session
 import io.quickpitch.core.Settings
 import io.quickpitch.core.TopicBag
@@ -55,6 +56,7 @@ private const val OPENING_MS = 800L
 class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolean = true, val clock: TimeSource = TimeSource.Monotonic) {
     val library = Library(platform.store)
     val topics = TopicBag()
+    private val onlineTopics = OnlineTopics(platform.http, platform.store, topics)
     private val coach = AiCoach(platform.http)
     val gemini = GeminiLink(coach, platform.readClipboard, scope) { key -> update { it.copy(geminiKey = key) } }
 
@@ -127,6 +129,12 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
         tab = at
         notice = null
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    /** Runs whenever the app comes to the front. */
+    fun shown() {
+        updates.check(asked = false)
+        scope.launch { onlineTopics.refresh() }
     }
 
     /** Loads the speech model while the speaker is still choosing, once the screen has finished opening. */

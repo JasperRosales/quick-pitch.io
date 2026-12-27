@@ -28,6 +28,7 @@ import io.quickpitch.core.FileStore
 import io.quickpitch.core.Heard
 import io.quickpitch.core.Http
 import io.quickpitch.core.HttpReply
+import io.quickpitch.core.OnlineTopics
 import io.quickpitch.core.MicProblem
 import io.quickpitch.core.PitchMic
 import io.quickpitch.core.Store
@@ -295,6 +296,7 @@ class AppFlowTest {
         val good = "AQ.Ab8RN6K" + "x".repeat(40)
         val tried = mutableListOf<String>()
         val app = app(http = Http { url, headers, _ ->
+            if (url == OnlineTopics.URL) return@Http HttpReply(404, "")
             assertTrue(url.endsWith(":countTokens"))
             tried += headers.getValue("x-goog-api-key")
             if (tried.last() == good) HttpReply(200, "{}") else HttpReply(401, "{}")

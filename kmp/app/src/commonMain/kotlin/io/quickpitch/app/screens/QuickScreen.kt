@@ -76,7 +76,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val SPIN = 14
-private val reelHeight = 176.dp
+private val reelHeight = 208.dp
 private val Brake = CubicBezierEasing(.1f, .7f, .1f, 1f)
 
 private class Deal(val prompt: Prompt, val reel: List<String>)
