@@ -3,6 +3,7 @@ package io.quickpitch.app.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -58,14 +60,21 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.key
@@ -121,7 +130,7 @@ fun Modifier.press(enabled: Boolean = true, label: String? = null, role: Role = 
 
 private fun Modifier.focusRing(source: MutableInteractionSource): Modifier = composed {
     val focused by source.collectIsFocusedAsState()
-    if (focused && LocalKeyboardInUse.current.value) border(2.dp, Look.colors.accent) else this
+    if (focused && LocalKeyboardInUse.current.value) border(2.dp, Look.colors.accent, Shapes.control) else this
 }
 
 /** True while someone is moving around with the keyboard. A click or touch turns the focus outline off again. */
@@ -149,16 +158,23 @@ fun Modifier.fadeEdges(paper: Color, top: Dp = 28.dp, bottom: Dp = 28.dp): Modif
 }
 
 @Composable
-fun SolidButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
-    val colors = Look.colors
+fun SolidButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+    fill: Color = Look.colors.ink,
+    on: Color = Look.colors.paper,
+    onClick: () -> Unit,
+) {
     val alpha by animateFloatAsState(if (enabled) 1f else .35f)
     Row(
-        modifier.press(enabled, onClick = onClick).graphicsLayer { this.alpha = alpha }.background(colors.ink).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+        modifier.press(enabled, onClick = onClick).graphicsLayer { this.alpha = alpha }.clip(Shapes.control).background(fill).heightIn(min = 56.dp).padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, null, tint = colors.paper, size = 20.dp)
-        Text(text, style = Look.type.strong, color = colors.paper, maxLines = 1)
+        if (icon != null) Icon(icon, null, tint = on, size = 20.dp)
+        Text(text, style = Look.type.strong, color = on, maxLines = 1)
     }
 }
 
@@ -166,7 +182,7 @@ fun SolidButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? 
 fun LineButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
     val colors = Look.colors
     Row(
-        modifier.press(onClick = onClick).border(1.dp, colors.line).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 14.dp),
+        modifier.press(onClick = onClick).clip(Shapes.control).background(colors.wash).heightIn(min = 56.dp).padding(horizontal = 18.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -224,8 +240,7 @@ fun <T> Choices(options: List<T>, selected: T, label: (T) -> String, modifier: M
             Box(
                 Modifier.focusRing(source)
                     .selectable(chosen, source, indication = null, role = Role.RadioButton) { onSelect(option) }
-                    .border(1.dp, colors.line)
-                    .drawBehind { drawRect(colors.ink, Offset(0f, size.height * (1 - fill)), Size(size.width, size.height * fill)) }
+                    .clip(CircleShape).background(lerp(colors.wash, colors.ink, fill))
                     .heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 11.dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -233,6 +248,60 @@ fun <T> Choices(options: List<T>, selected: T, label: (T) -> String, modifier: M
             }
         }
     }
+}
+
+/** A few equal choices side by side, with a thumb that slides to the chosen one. */
+@Composable
+fun <T> Segments(options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, fill: Color = Look.colors.ink, on: Color = Look.colors.paper, track: Color = Look.colors.wash, onSelect: (T) -> Unit) {
+    val place by animateFloatAsState(options.indexOf(selected).coerceAtLeast(0).toFloat(), spring(dampingRatio = .8f, stiffness = 420f))
+    val thumb by animateColorAsState(fill, tween(300))
+    Row(
+        modifier.fillMaxWidth().clip(Shapes.control).background(track).padding(4.dp).drawBehind {
+            val width = size.width / options.size
+            drawRoundRect(thumb, Offset(width * place, 0f), Size(width, size.height), CornerRadius(12.dp.toPx()))
+        },
+    ) {
+        for (option in options) {
+            val chosen = option == selected
+            val source = remember { MutableInteractionSource() }
+            Box(
+                Modifier.weight(1f).focusRing(source).selectable(chosen, source, indication = null, role = Role.RadioButton) { onSelect(option) }.heightIn(min = 44.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label(option), style = if (chosen) Look.type.strong else Look.type.body, color = if (chosen) on else Look.colors.ink, maxLines = 1) }
+        }
+    }
+}
+
+/** A quiet surface that groups one thing. */
+@Composable
+fun Panel(modifier: Modifier = Modifier, padding: PaddingValues = PaddingValues(20.dp), content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier.fillMaxWidth().clip(Shapes.panel).background(Look.colors.wash).padding(padding), content = content)
+}
+
+/** The name of a panel, with a small picture of what it's about. */
+@Composable
+fun PanelTitle(icon: ImageVector, text: String, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, size = 20.dp)
+        Text(text, Modifier.weight(1f).padding(start = 10.dp).semantics { heading() }, style = Look.type.strong, maxLines = 1)
+        actions()
+    }
+}
+
+/** A score as a ring that closes at 100. */
+@Composable
+fun ScoreRing(score: Int, modifier: Modifier = Modifier) {
+    val colors = Look.colors
+    Box(
+        modifier.size(48.dp).drawBehind {
+            val width = 4.dp.toPx()
+            val inset = Offset(width / 2, width / 2)
+            val ring = Size(size.width - width, size.height - width)
+            drawArc(colors.line, 0f, 360f, false, inset, ring, style = Stroke(width))
+            drawArc(colors.ink, -90f, 3.6f * score, false, inset, ring, style = Stroke(width, cap = StrokeCap.Round))
+        }.semantics(mergeDescendants = true) { contentDescription = "Score $score" },
+        contentAlignment = Alignment.Center,
+    ) { Text(score.toString(), style = Look.type.strong) }
 }
 
 @Composable
@@ -255,6 +324,8 @@ fun Field(
     singleLine: Boolean = true,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     transformation: VisualTransformation = VisualTransformation.None,
+    /** For writing on something other than the page. */
+    color: Color = Color.Unspecified,
 ) {
     val colors = Look.colors
     val source = remember { MutableInteractionSource() }
@@ -262,18 +333,18 @@ fun Field(
     val grow by animateFloatAsState(if (focused) 1f else 0f, tween(300, easing = Settle))
     BasicTextField(
         value, onChange, modifier.semantics { contentDescription = hint },
-        textStyle = style.copy(color = colors.ink), singleLine = singleLine, keyboardOptions = keyboard,
-        cursorBrush = SolidColor(colors.accent), interactionSource = source, visualTransformation = transformation,
+        textStyle = style.copy(color = color.takeOrElse { colors.ink }), singleLine = singleLine, keyboardOptions = keyboard,
+        cursorBrush = SolidColor(color.takeOrElse { colors.accent }), interactionSource = source, visualTransformation = transformation,
         decorationBox = { field ->
             Box(
                 Modifier.drawBehind {
                     if (!singleLine) return@drawBehind
                     val y = size.height - 1.dp.toPx()
-                    drawRect(colors.line, Offset(0f, y), Size(size.width, 1.dp.toPx()))
-                    drawRect(colors.ink, Offset(0f, y), Size(size.width * grow, 1.dp.toPx()))
+                    drawRect(if (color.isSpecified) color.copy(alpha = .35f) else colors.line, Offset(0f, y), Size(size.width, 1.dp.toPx()))
+                    drawRect(color.takeOrElse { colors.ink }, Offset(0f, y), Size(size.width * grow, 2.dp.toPx()))
                 }.padding(vertical = 10.dp),
             ) {
-                if (value.isEmpty()) Text(hint, style = style, color = colors.soft, maxLines = if (singleLine) 1 else Int.MAX_VALUE)
+                if (value.isEmpty()) Text(hint, style = style, color = if (color.isSpecified) color.copy(alpha = .72f) else colors.soft, maxLines = if (singleLine) 1 else Int.MAX_VALUE)
                 field()
             }
         },
@@ -331,7 +402,7 @@ fun Notice(message: String?, onDismiss: () -> Unit, modifier: Modifier = Modifie
         enter = slideInVertically(tween(350, easing = Settle)) { -it } + fadeIn(),
         exit = slideOutVertically(tween(200)) { -it / 2 } + fadeOut(tween(150)),
     ) {
-        Row(Modifier.widthIn(max = 560.dp).padding(16.dp).background(Look.colors.ink).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.widthIn(max = 560.dp).padding(16.dp).clip(Shapes.control).background(Look.colors.ink).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(last, Modifier.weight(1f).padding(vertical = 12.dp), color = Look.colors.paper)
             IconButton(Icons.Close, "Dismiss", tint = Look.colors.paper, onClick = onDismiss)
         }

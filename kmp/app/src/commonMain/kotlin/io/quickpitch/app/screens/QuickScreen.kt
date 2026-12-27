@@ -1,20 +1,26 @@
 package io.quickpitch.app.screens
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,39 +34,48 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.quickpitch.app.AppState
 import io.quickpitch.app.Plan
+import io.quickpitch.app.sharedPoster
 import io.quickpitch.app.sharedTopic
-import io.quickpitch.app.ui.Choices
-import io.quickpitch.app.ui.Expand
 import io.quickpitch.app.ui.Icons
-import io.quickpitch.app.ui.Label
 import io.quickpitch.app.ui.LineButton
 import io.quickpitch.app.ui.Look
+import io.quickpitch.app.ui.Mood
 import io.quickpitch.app.ui.Page
+import io.quickpitch.app.ui.Panel
+import io.quickpitch.app.ui.PanelTitle
+import io.quickpitch.app.ui.Segments
+import io.quickpitch.app.ui.Shapes
 import io.quickpitch.app.ui.SolidButton
+import io.quickpitch.app.ui.Spout
 import io.quickpitch.app.ui.Text
 import io.quickpitch.app.ui.TopBar
 import io.quickpitch.app.ui.fadeEdges
+import io.quickpitch.app.ui.outfitOf
+import io.quickpitch.app.ui.skinOf
 import io.quickpitch.core.Mode
 import io.quickpitch.core.Modes
 import io.quickpitch.core.Prompt
+import io.quickpitch.core.Section
 import io.quickpitch.core.clock
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 private const val SPIN = 14
-private val reelHeight = 168.dp
+private val reelHeight = 176.dp
 private val Brake = CubicBezierEasing(.1f, .7f, .1f, 1f)
 
 private class Deal(val prompt: Prompt, val reel: List<String>)
@@ -102,43 +117,49 @@ fun QuickScreen(app: AppState, modeId: String?) {
         snapshotFlow { spin.value.roundToInt() }.collect { if (it in 1 until SPIN) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     }
 
+    val skin = skinOf(mode.id)
+    val ground by animateColorAsState(skin.ground, tween(400))
+    val left by remember(prepSeconds) { derivedStateOf { ceil(prep.value * prepSeconds).toInt() } }
     Page {
         TopBar(mode.name, onBack = app::back)
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Spacer(Modifier.height(12.dp))
-            Reel(deal, spin, landed)
-            Expand(landed) {
-                Column {
-                    deal.prompt.stance?.let { stance ->
-                        Text("You're arguing ${stance.lowercase()} it.", Modifier.padding(horizontal = 20.dp).padding(bottom = 20.dp), style = Look.type.heading, color = Look.colors.accent)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)) {
+            Column(Modifier.fillMaxWidth().sharedPoster().clip(Shapes.poster).background(ground)) {
+                Reel(deal, spin, landed, ground, skin.on)
+                Row(Modifier.fillMaxWidth().height(148.dp).padding(start = 24.dp, end = 14.dp), verticalAlignment = Alignment.Bottom) {
+                    Column(Modifier.weight(1f).padding(bottom = 20.dp)) {
+                        if (landed) deal.prompt.stance?.let { stance ->
+                            Text("Argue ${stance.lowercase()} it", Modifier.clip(CircleShape).background(skin.on).padding(horizontal = 14.dp, vertical = 7.dp), style = Look.type.strong, color = skin.ground)
+                        }
+                        if (prepSeconds > 0) {
+                            Text(if (landed) clock(left) else " ", style = Look.type.poster, color = skin.on)
+                            Text(if (landed) "to think" else "Picking a topic", style = Look.type.small, color = skin.on)
+                        }
                     }
-                    Label("How long")
-                    Choices(mode.durations, seconds, ::clock, Modifier.padding(top = 8.dp, bottom = 24.dp)) { seconds = it }
-                    Label("A shape to lean on")
-                    Outline(mode)
+                    // The juice is the thinking time you have left.
+                    Spout(if (landed) Mood.Think else Mood.Excited, Modifier.padding(bottom = 8.dp).fillMaxHeight().width(126.dp), outfitOf(mode.id), skin.on, fill = { .06f + .88f * prep.value })
                 }
             }
-        }
-        val left by remember(prepSeconds) { derivedStateOf { ceil(prep.value * prepSeconds).toInt() } }
-        val colors = Look.colors
-        Column(
-            Modifier.padding(20.dp).drawBehind {
-                if (prepSeconds > 0 && landed) drawRect(colors.accent, Offset(0f, -8.dp.toPx()), Size(size.width * prep.value, 2.dp.toPx()))
-            },
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LineButton("Another", Modifier.weight(1f), Icons.Shuffle) { deal = deal(app, modeId) }
-                SolidButton(if (prepSeconds > 0 && landed) "Start (${clock(left)})" else "Start", Modifier.weight(1.4f), enabled = landed) { start() }
+            Spacer(Modifier.height(12.dp))
+            TimePanel(mode, seconds) { seconds = it }
+            Spacer(Modifier.height(12.dp))
+            Panel {
+                PanelTitle(Icons.Blocks, "A shape to lean on")
+                Outline(mode, seconds)
             }
+            Spacer(Modifier.height(12.dp))
+        }
+        Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LineButton("Another", Modifier.weight(1f), Icons.Shuffle) { deal = deal(app, modeId) }
+            SolidButton("Start", Modifier.weight(1.4f), Icons.Mic, enabled = landed) { start() }
         }
     }
 }
 
 /** Only the finished topic is announced; the ones flying past are decoration. */
 @Composable
-private fun Reel(deal: Deal, spin: Animatable<Float, *>, landed: Boolean) {
+private fun Reel(deal: Deal, spin: Animatable<Float, *>, landed: Boolean, ground: Color, on: Color) {
     Box(
-        Modifier.fillMaxWidth().height(reelHeight).fadeEdges(Look.colors.paper, 20.dp, 20.dp).clipToBounds().padding(horizontal = 20.dp)
+        Modifier.fillMaxWidth().height(reelHeight).fadeEdges(ground, 20.dp, 20.dp).clipToBounds().padding(horizontal = 24.dp)
             .clearAndSetSemantics { contentDescription = if (landed) deal.prompt.topic else "Choosing a topic" },
     ) {
         deal.reel.forEachIndexed { i, topic ->
@@ -151,18 +172,55 @@ private fun Reel(deal: Deal, spin: Animatable<Float, *>, landed: Boolean) {
                 },
                 contentAlignment = Alignment.CenterStart,
             ) {
-                Text(topic, if (i == SPIN) Modifier.sharedTopic(topic) else Modifier, style = Look.type.display, maxLines = 4)
+                Text(topic, if (i == SPIN) Modifier.sharedTopic(topic) else Modifier, style = Look.type.display, color = on, maxLines = 4)
             }
         }
     }
 }
 
+/** How long, and how that time splits across the parts of this kind of pitch. */
 @Composable
-fun Outline(mode: Mode, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        for (section in mode.sections) Row {
-            Text(section.name, Modifier.width(116.dp), style = Look.type.strong)
-            Text(section.prompt, Modifier.weight(1f), color = Look.colors.soft)
+fun TimePanel(mode: Mode, seconds: Int, onChange: (Int) -> Unit) {
+    val skin = skinOf(mode.id)
+    Panel {
+        PanelTitle(Icons.Clock, "How long")
+        Segments(mode.durations, seconds, ::clock, Modifier.padding(top = 14.dp, bottom = 12.dp), track = Look.colors.paper, onSelect = onChange)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (section in mode.sections) {
+                Box(Modifier.weight(section.share).height(34.dp).background(skin.ground).semantics(mergeDescendants = true) { contentDescription = "${section.name}, ${clock(partSeconds(section, seconds))}" }, contentAlignment = Alignment.Center) {
+                    Text(clock(partSeconds(section, seconds)), Modifier.clearAndSetSemantics {}, style = Look.type.small, color = skin.on, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+private fun partSeconds(section: Section, total: Int) = (section.share * total).roundToInt()
+
+/** The parts of a pitch, joined up in the order you'll say them. */
+@Composable
+fun Outline(mode: Mode, seconds: Int, modifier: Modifier = Modifier) {
+    val skin = skinOf(mode.id)
+    val line = Look.colors.line
+    Column(modifier.padding(top = 18.dp)) {
+        mode.sections.forEachIndexed { i, section ->
+            val last = i == mode.sections.lastIndex
+            Row(
+                Modifier.fillMaxWidth().drawBehind {
+                    if (!last) drawLine(line, Offset(14.dp.toPx(), 14.dp.toPx()), Offset(14.dp.toPx(), size.height + 14.dp.toPx()), 2.dp.toPx())
+                }.padding(bottom = if (last) 0.dp else 18.dp),
+            ) {
+                Box(Modifier.size(28.dp).clip(CircleShape).background(skin.ground), contentAlignment = Alignment.Center) {
+                    Text("${i + 1}", style = Look.type.strong, color = skin.on)
+                }
+                Column(Modifier.weight(1f).padding(start = 14.dp, top = 3.dp)) {
+                    Row {
+                        Text(section.name, Modifier.weight(1f), style = Look.type.strong)
+                        Text(clock(partSeconds(section, seconds)), color = Look.colors.soft)
+                    }
+                    Text(section.prompt, color = Look.colors.soft)
+                }
+            }
         }
     }
 }

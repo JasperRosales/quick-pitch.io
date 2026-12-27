@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A pitch in five bars: the voice line from the stage, with the key moment in orange. -->
+<!-- Spout, the mascot. The same drawing as Spout.kt, without arms and legs. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FBFAF9" android:pathData="M33,48h5v12h-5z M42,42h5v24h-5z M61,38h5v32h-5z M70,46h5v16h-5z" />
-    <path android:fillColor="#FF6900" android:pathData="M51.5,32h5v44h-5z" />
+    <group android:scaleX="0.62" android:scaleY="0.62" android:translateX="25.5" android:translateY="18.7">
+        <path android:pathData="M30 33C6 27 -1 62 20 72" android:strokeColor="#16100C" android:strokeWidth="12" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M30 33C6 27 -1 62 20 72" android:strokeColor="#FFF6EC" android:strokeWidth="5" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M31 19C31 31 34 37 27 47C14 64 15 92 29 99Q33 101 39 101L65 101Q71 101 75 99C89 92 90 64 77 47C71 38 71 32 76 27L86 16Q79 12 69 13L37 13Q31 13 31 19Z" android:fillColor="#FFF6EC" />
+        <group>
+            <clip-path android:pathData="M31 19C31 31 34 37 27 47C14 64 15 92 29 99Q33 101 39 101L65 101Q71 101 75 99C89 92 90 64 77 47C71 38 71 32 76 27L86 16Q79 12 69 13L37 13Q31 13 31 19Z" />
+            <path android:pathData="M6 104V52Q18 48 30 51T54 51T78 50T98 51V104Z" android:fillColor="#FFA04D" />
+            <path android:pathData="M6 104V56Q18 59 30 56T54 55T78 57T98 55V104Z" android:fillColor="#FF7A1A" />
+        </group>
+        <path android:pathData="M31 19C31 31 34 37 27 47C14 64 15 92 29 99Q33 101 39 101L65 101Q71 101 75 99C89 92 90 64 77 47C71 38 71 32 76 27L86 16Q79 12 69 13L37 13Q31 13 31 19Z" android:strokeColor="#16100C" android:strokeWidth="4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M39.2 64A3.8 5.4 0 1 1 46.8 64A3.8 5.4 0 1 1 39.2 64Z" android:fillColor="#16100C" />
+        <path android:pathData="M59.2 64A3.8 5.4 0 1 1 66.8 64A3.8 5.4 0 1 1 59.2 64Z" android:fillColor="#16100C" />
+        <path android:pathData="M42.6 61.6A1.6 1.6 0 1 1 45.8 61.6A1.6 1.6 0 1 1 42.6 61.6Z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M62.6 61.6A1.6 1.6 0 1 1 65.8 61.6A1.6 1.6 0 1 1 62.6 61.6Z" android:fillColor="#FFFFFF" />
+        <path android:pathData="M30.6 73A3.9 3.9 0 1 1 38.4 73A3.9 3.9 0 1 1 30.6 73Z" android:fillColor="#FF8FB1" />
+        <path android:pathData="M67.6 73A3.9 3.9 0 1 1 75.4 73A3.9 3.9 0 1 1 67.6 73Z" android:fillColor="#FF8FB1" />
+        <path android:pathData="M47.500 73.500Q53 80 58.500 73.500" android:strokeColor="#16100C" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
 </vector>

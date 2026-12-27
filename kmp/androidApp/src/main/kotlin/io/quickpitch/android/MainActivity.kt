@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import io.quickpitch.app.App
 import io.quickpitch.app.AppState
 import io.quickpitch.app.PermissionGate
+import io.quickpitch.app.Screen
 import io.quickpitch.app.androidPlatform
 import io.quickpitch.core.Theme
 import kotlinx.coroutines.MainScope
@@ -33,8 +34,8 @@ class MainActivity : ComponentActivity() {
         app.permission.ask = { request.launch(Manifest.permission.RECORD_AUDIO) }
         setContent {
             val settings by app.state.library.settings.collectAsState()
-            val dark = if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
-            // Status bar icons must follow the app's own theme, which can differ from the system's.
+            val dark = app.state.screen is Screen.Stage || if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
+            // Status bar icons must follow the app, not the system. The stage is always dark.
             LaunchedEffect(dark) {
                 val clear = android.graphics.Color.TRANSPARENT
                 val style = if (dark) SystemBarStyle.dark(clear) else SystemBarStyle.light(clear, clear)

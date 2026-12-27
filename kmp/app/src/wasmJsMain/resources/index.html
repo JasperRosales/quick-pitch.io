@@ -10,11 +10,19 @@
   <style>
     html, body { height: 100%; margin: 0; overflow: hidden; background: #fff; color: #736560 }
     @media (prefers-color-scheme: dark) { html, body { background: #0c0a09; color: #aba09c } }
-    #loading { position: fixed; inset: 0; display: grid; place-items: center; font: 14px ui-monospace, monospace }
+    #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; font: 14px ui-monospace, monospace }
+    #loading svg { width: 132px; animation: bob 1.2s ease-in-out infinite alternate; transform-origin: 50% 100% }
+    #loading svg g g { animation: pour 2.4s cubic-bezier(.4, 0, .2, 1) infinite alternate }
+    @keyframes bob { from { transform: scale(1.03, .97) } to { transform: scale(.98, 1.02) translateY(-3px) } }
+    @keyframes pour { from { transform: translateY(42px) } to { transform: translateY(-14px) } }
+    @media (prefers-reduced-motion: reduce) { #loading svg, #loading svg g g { animation: none } }
   </style>
 </head>
 <body>
-  <div id="loading">Loading Quick Pitch</div>
+  <div id="loading">
+    <svg viewBox="-2 8 94 98" aria-hidden="true"><defs><clipPath id="jug"><path d="M31 19C31 31 34 37 27 47C14 64 15 92 29 99Q33 101 39 101L65 101Q71 101 75 99C89 92 90 64 77 47C71 38 71 32 76 27L86 16Q79 12 69 13L37 13Q31 13 31 19Z"/></clipPath></defs><path d="M30 33C6 27 -1 62 20 72" fill="none" stroke="#16100C" stroke-width="12" stroke-linecap="round"/><path d="M30 33C6 27 -1 62 20 72" fill="none" stroke="#FFF6EC" stroke-width="5" stroke-linecap="round"/><path d="M31 19C31 31 34 37 27 47C14 64 15 92 29 99Q33 101 39 101L65 101Q71 101 75 99C89 92 90 64 77 47C71 38 71 32 76 27L86 16Q79 12 69 13L37 13Q31 13 31 19Z" fill="#FFF6EC"/><g clip-path="url(#jug)"><g><path d="M6 104V52Q18 48 30 51T54 51T78 50T98 51V104Z" fill="#FFA04D"/><path d="M6 104V56Q18 59 30 56T54 55T78 57T98 55V104Z" fill="#FF7A1A"/></g></g><path d="M31 19C31 31 34 37 27 47C14 64 15 92 29 99Q33 101 39 101L65 101Q71 101 75 99C89 92 90 64 77 47C71 38 71 32 76 27L86 16Q79 12 69 13L37 13Q31 13 31 19Z" fill="none" stroke="#16100C" stroke-width="4" stroke-linejoin="round"/><path d="M39.2 64A3.8 5.4 0 1 1 46.8 64A3.8 5.4 0 1 1 39.2 64Z" fill="#16100C"/><path d="M59.2 64A3.8 5.4 0 1 1 66.8 64A3.8 5.4 0 1 1 59.2 64Z" fill="#16100C"/><path d="M42.6 61.6A1.6 1.6 0 1 1 45.8 61.6A1.6 1.6 0 1 1 42.6 61.6Z" fill="#FFFFFF"/><path d="M62.6 61.6A1.6 1.6 0 1 1 65.8 61.6A1.6 1.6 0 1 1 62.6 61.6Z" fill="#FFFFFF"/><path d="M30.6 73A3.9 3.9 0 1 1 38.4 73A3.9 3.9 0 1 1 30.6 73Z" fill="#FF8FB1"/><path d="M67.6 73A3.9 3.9 0 1 1 75.4 73A3.9 3.9 0 1 1 67.6 73Z" fill="#FF8FB1"/><path d="M47.500 73.500Q53 80 58.500 73.500" fill="none" stroke="#16100C" stroke-width="2.600" stroke-linecap="round"/></svg>
+    Loading Quick Pitch
+  </div>
   <script src="quickpitch.js"></script>
 </body>
 </html>

@@ -20,6 +20,7 @@ import kotlin.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -45,6 +46,8 @@ sealed interface Screen {
     data class Editor(val id: String?) : Screen
     data object Preferences : Screen
 }
+
+private const val OPENING_MS = 800L
 
 /** App-wide state. It outlives any one screen or window, so rotating a phone never loses a pitch. */
 class AppState(val platform: Platform, val scope: CoroutineScope) {
@@ -104,9 +107,12 @@ class AppState(val platform: Platform, val scope: CoroutineScope) {
         while (stack.size > 1) stack.removeAt(stack.lastIndex)
     }
 
-    /** Loads the speech model while the speaker is still choosing, so the stage opens at once. */
+    /** Loads the speech model while the speaker is still choosing, once the screen has finished opening. */
     fun warmUp() {
-        scope.launch { platform.mic.prepare() }
+        scope.launch {
+            delay(OPENING_MS)
+            platform.mic.prepare()
+        }
     }
 
     fun perform(plan: Plan, replacing: Boolean = false) {

@@ -1,7 +1,7 @@
 package io.quickpitch.app.screens
 
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,9 +12,12 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -23,6 +26,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -31,6 +37,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
@@ -39,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,10 +55,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
@@ -58,12 +72,15 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -75,17 +92,28 @@ import io.quickpitch.app.AppState
 import io.quickpitch.app.KeepAwake
 import io.quickpitch.app.PitchRun
 import io.quickpitch.app.PitchRun.Phase
+import io.quickpitch.app.sharedPoster
 import io.quickpitch.app.sharedTopic
 import io.quickpitch.app.ui.IconButton
 import io.quickpitch.app.ui.Icons
+import io.quickpitch.app.ui.Inks
 import io.quickpitch.app.ui.LineButton
+import io.quickpitch.app.ui.LocalPalette
 import io.quickpitch.app.ui.Look
+import io.quickpitch.app.ui.Mood
 import io.quickpitch.app.ui.Page
+import io.quickpitch.app.ui.Panel
 import io.quickpitch.app.ui.RollingText
 import io.quickpitch.app.ui.Settle
+import io.quickpitch.app.ui.Skin
 import io.quickpitch.app.ui.SolidButton
+import io.quickpitch.app.ui.Spout
 import io.quickpitch.app.ui.Text
+import io.quickpitch.app.ui.dark
 import io.quickpitch.app.ui.fadeEdges
+import io.quickpitch.app.ui.outfitOf
+import io.quickpitch.app.ui.rememberPuppet
+import io.quickpitch.app.ui.skinOf
 import io.quickpitch.core.Heard
 import io.quickpitch.core.Material
 import io.quickpitch.core.MaterialKind
@@ -101,8 +129,14 @@ import kotlin.math.ceil
 import kotlin.math.exp
 import kotlinx.coroutines.launch
 
+/** The house lights go down whatever the theme, so the stage always wears the dark palette. */
 @Composable
 fun StageScreen(app: AppState, run: PitchRun) {
+    CompositionLocalProvider(LocalPalette provides dark) { Stage(app, run) }
+}
+
+@Composable
+private fun Stage(app: AppState, run: PitchRun) {
     // Written every frame and read only where pixels are drawn, so a running clock never recomposes the page.
     val elapsed = produceState(run.elapsed(), run.phase) {
         value = run.elapsed()
@@ -119,50 +153,72 @@ fun StageScreen(app: AppState, run: PitchRun) {
     // A phone cuts the microphone off in the background, so stop the clock too.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { run.pause() }
 
-    Page(
-        Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-            when (event.key) {
-                Key.Spacebar -> run.toggle()
-                Key.DirectionRight, Key.PageDown -> run.showSlide(run.slide + 1)
-                Key.DirectionLeft, Key.PageUp -> run.showSlide(run.slide - 1)
-                else -> return@onPreviewKeyEvent false
+    val skin = skinOf(run.plan.modeId)
+    val starting = run.phase == Phase.Opening || run.phase == Phase.Countdown
+    // The poster fills the screen for the countdown, then closes in to become the spotlight.
+    val flood = remember { Animatable(if (starting) 1f else 0f) }
+    var spotlight by remember { mutableStateOf(Rect.Zero) }
+    LaunchedEffect(starting) { if (!starting) flood.animateTo(0f, tween(850, easing = Settle)) }
+
+    Box(Modifier.fillMaxSize().background(Look.colors.paper)) {
+        Box(
+            Modifier.fillMaxSize().then(if (starting) Modifier.sharedPoster() else Modifier).drawBehind {
+                if (flood.value >= 1f) drawRect(skin.ground)
+                else if (flood.value > 0f) {
+                    val from = spotlight.width / 2
+                    val centre = if (spotlight == Rect.Zero) center else spotlight.center
+                    drawCircle(skin.ground, from + (size.width + size.height - from) * flood.value, centre)
+                }
+            },
+        )
+        Page(
+            Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.Spacebar -> run.toggle()
+                    Key.DirectionRight, Key.PageDown -> run.showSlide(run.slide + 1)
+                    Key.DirectionLeft, Key.PageUp -> run.showSlide(run.slide - 1)
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
+            },
+            maxWidth = 760,
+        ) {
+            Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(Icons.Close, "Leave without saving", tint = if (starting) skin.on else Look.colors.ink, onClick = app::back)
+                if (!starting) Text(run.plan.topic, Modifier.weight(1f).padding(horizontal = 4.dp), style = Look.type.heading, maxLines = 1)
             }
-            true
-        },
-        maxWidth = 760,
-    ) {
-        val starting = run.phase == Phase.Opening || run.phase == Phase.Countdown
-        Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(Icons.Close, "Leave without saving", onClick = app::back)
-            if (!starting) Text(run.plan.topic, Modifier.weight(1f).padding(horizontal = 4.dp), style = Look.type.heading, maxLines = 1)
-        }
-        Crossfade(starting, Modifier.weight(1f), tween(300)) { waiting ->
-            if (waiting) Countdown(run) else Live(run, elapsed, heard)
+            AnimatedContent(starting, Modifier.weight(1f), transitionSpec = { fadeIn(tween(320, 260)) togetherWith fadeOut(tween(160)) }) { waiting ->
+                if (waiting) Countdown(run, skin) else Live(run, elapsed, heard, skin) { spotlight = it }
+            }
         }
     }
 }
 
 @Composable
-private fun Countdown(run: PitchRun) {
-    Column(Modifier.fillMaxSize().padding(20.dp)) {
-        Text(run.plan.topic, Modifier.sharedTopic(run.plan.topic), style = Look.type.display, maxLines = 5)
-        run.plan.stance?.let { Text("Arguing ${it.lowercase()}", Modifier.padding(top = 12.dp), style = Look.type.heading, color = Look.colors.accent) }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+private fun Countdown(run: PitchRun, skin: Skin) {
+    val puppet = rememberPuppet(Mood.Ready)
+    LaunchedEffect(run.count, run.phase) { if (run.phase == Phase.Countdown) puppet.poke() }
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(run.plan.topic, Modifier.fillMaxWidth().sharedTopic(run.plan.topic), style = Look.type.display, color = skin.on, maxLines = 4)
+        run.plan.stance?.let { Text("Arguing ${it.lowercase()}", Modifier.fillMaxWidth().padding(top = 10.dp), style = Look.type.heading, color = skin.on) }
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
             if (run.phase == Phase.Opening) {
-                Text("Opening the microphone", color = Look.colors.soft)
+                Text("Opening the microphone", Modifier.padding(bottom = 24.dp), color = skin.on)
             } else {
                 AnimatedContent(
                     run.count,
-                    transitionSpec = { (scaleIn(tween(500, easing = Settle), 1.6f) + fadeIn(tween(200))) togetherWith (scaleOut(tween(300), .7f) + fadeOut(tween(200))) },
-                ) { Text(it.toString(), style = Look.type.digits.copy(fontSize = 140.sp, lineHeight = 160.sp)) }
+                    transitionSpec = { (scaleIn(tween(480, easing = Settle), 1.7f) + fadeIn(tween(160))) togetherWith (scaleOut(tween(260), .6f) + fadeOut(tween(160))) },
+                ) { Text(it.toString(), style = Look.type.poster.copy(fontSize = 150.sp, lineHeight = 160.sp), color = skin.on) }
             }
         }
+        // Tipped to the brim, because none of the time has gone yet.
+        Spout(Mood.Ready, Modifier.weight(1.5f).fillMaxWidth().padding(bottom = 12.dp), outfitOf(run.plan.modeId), skin.on, fill = { 1f }, puppet = puppet)
     }
 }
 
 @Composable
-private fun Live(run: PitchRun, elapsed: State<Float>, heard: State<Heard>) {
+private fun Live(run: PitchRun, elapsed: State<Float>, heard: State<Heard>, skin: Skin, onSpotlight: (Rect) -> Unit) {
     val paused = run.phase == Phase.Paused
     val dim = animateFloatAsState(if (paused) .3f else 1f, tween(250))
     val section by remember(run) { derivedStateOf { sectionAt(run.mode, elapsed.value / run.plan.seconds) } }
@@ -171,21 +227,97 @@ private fun Live(run: PitchRun, elapsed: State<Float>, heard: State<Heard>) {
         var last = 0
         snapshotFlow { section }.collect { if (it != last) haptics.performHapticFeedback(HapticFeedbackType.LongPress); last = it }
     }
-
+    val material = run.plan.material
     Column(Modifier.fillMaxSize()) {
-        SectionBar(run.mode, elapsed, run.plan.seconds)
-        Timer(run, elapsed)
-        Status(run, heard)
+        if (material == null) {
+            BoxWithConstraints(Modifier.weight(1.25f).fillMaxWidth().padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+                val size = minOf(maxWidth, maxHeight, 420.dp)
+                Spotlight(run, elapsed, heard, skin, Modifier.size(size).onGloballyPositioned { onSpotlight(it.boundsInRoot()) }) {
+                    Column(Modifier.fillMaxSize().padding(size * .11f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Performer(run, elapsed, heard, skin, Modifier.size(size * .4f, size * .42f))
+                        Timer(run, elapsed, Look.type.digits.copy(fontSize = (size.value * .17f).sp, lineHeight = (size.value * .2f).sp, letterSpacing = (-1.5).sp), skin.on)
+                    }
+                }
+            }
+        } else {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spotlight(run, elapsed, heard, skin, Modifier.size(104.dp).onGloballyPositioned { onSpotlight(it.boundsInRoot()) }) {
+                    Performer(run, elapsed, heard, skin, Modifier.align(Alignment.Center).size(62.dp, 70.dp))
+                }
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Timer(run, elapsed, Look.type.digits.copy(fontSize = 60.sp, lineHeight = 66.sp), Look.colors.ink) }
+            }
+        }
+        Status(run, heard, skin)
         Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = dim.value }) {
-            val material = run.plan.material
             when {
-                material == null -> SectionPrompt(run.mode, section)
-                material.kind == MaterialKind.Slides -> Slides(run, material)
+                material == null -> SectionPrompt(run.mode, section, skin)
+                material.kind == MaterialKind.Slides -> Slides(run, material, skin)
                 else -> Prompter(material, elapsed, heard, run)
             }
         }
-        if (run.problem == null) Voice(heard, run.phase == Phase.Live)
-        Controls(run)
+        if (run.problem == null) Voice(heard, run.phase == Phase.Live, skin.bright)
+        Controls(run, skin)
+    }
+}
+
+private fun loudness(heard: Heard): Float = heard.levels.lastOrNull()?.let { ((it - 25) / 65f).coerceIn(0f, 1f) } ?: 0f
+
+/** Spout holds your remaining time, keeps up with your voice, dozes when you pause and frets near the end. */
+@Composable
+private fun Performer(run: PitchRun, elapsed: State<Float>, heard: State<Heard>, skin: Skin, modifier: Modifier) {
+    val mood by remember(run) {
+        derivedStateOf {
+            val left = run.plan.seconds - elapsed.value
+            when {
+                run.phase == Phase.Paused -> Mood.Sleep
+                run.phase == Phase.Saving -> Mood.Proud
+                left < 0 -> Mood.Empty
+                left <= 10 -> Mood.Worry
+                else -> Mood.Listen
+            }
+        }
+    }
+    Spout(mood, modifier, outfitOf(run.plan.modeId), skin.on, fill = { 1f - elapsed.value / run.plan.seconds }, voice = { if (run.phase == Phase.Live) loudness(heard.value) else 0f })
+}
+
+/** A pool of light in the poster's colour that swells with your voice, ringed by the parts of the pitch. */
+@Composable
+private fun Spotlight(run: PitchRun, elapsed: State<Float>, heard: State<Heard>, skin: Skin, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
+    val colors = Look.colors
+    var swell by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(run.phase) {
+        var last = withFrameNanos { it }
+        while (run.phase == Phase.Live || swell > .01f) withFrameNanos { now ->
+            val goal = if (run.phase == Phase.Live) loudness(heard.value) else 0f
+            swell += (goal - swell) * (1 - exp(-(now - last) / 110_000_000f))
+            last = now
+        }
+    }
+    val lit by animateFloatAsState(if (run.phase == Phase.Paused) .55f else 1f, tween(300))
+    Box(modifier) {
+        Canvas(Modifier.matchParentSize().graphicsLayer {}.clearAndSetSemantics {}) {
+            val width = (size.minDimension * .028f).coerceAtLeast(4.dp.toPx())
+            val ring = Size(size.width - width, size.height - width)
+            val corner = Offset(width / 2, width / 2)
+            val radius = size.minDimension / 2 - width
+            drawCircle(skin.ground, radius * (.9f + swell * .07f), alpha = .28f * lit)
+            drawCircle(skin.ground, radius * (.88f + swell * .02f), alpha = lit)
+            val sections = run.mode.sections
+            val gap = 5f
+            val sweep = 360f - gap * sections.size
+            val progress = elapsed.value / run.plan.seconds
+            var from = 0f
+            var angle = -90f + gap / 2
+            for (section in sections) {
+                val arc = sweep * section.share
+                val filled = ((progress - from) / section.share).coerceIn(0f, 1f)
+                drawArc(colors.line, angle, arc, false, corner, ring, style = Stroke(width, cap = StrokeCap.Round))
+                if (filled > 0f) drawArc(if (progress > 1f) colors.danger else skin.bright, angle, arc * filled, false, corner, ring, style = Stroke(width, cap = StrokeCap.Round))
+                from += section.share
+                angle += arc + gap
+            }
+        }
+        content()
     }
 }
 
@@ -198,45 +330,19 @@ private fun sectionAt(mode: Mode, progress: Float): Int {
     return mode.sections.lastIndex
 }
 
-/** The clock, cut into the parts of this kind of pitch. */
 @Composable
-private fun SectionBar(mode: Mode, elapsed: State<Float>, target: Int) {
-    val colors = Look.colors
-    Canvas(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(4.dp).clearAndSetSemantics {}) {
-        val gap = 3.dp.toPx()
-        val width = size.width - gap * (mode.sections.size - 1)
-        val progress = elapsed.value / target
-        var from = 0f
-        var x = 0f
-        for (section in mode.sections) {
-            val length = width * section.share
-            val filled = ((progress - from) / section.share).coerceIn(0f, 1f)
-            drawRect(colors.line, Offset(x, 0f), Size(length, size.height))
-            drawRect(if (progress > 1f) colors.danger else colors.ink, Offset(x, 0f), Size(length * filled, size.height))
-            from += section.share
-            x += length + gap
-        }
-    }
-}
-
-@Composable
-private fun Timer(run: PitchRun, elapsed: State<Float>) {
+private fun Timer(run: PitchRun, elapsed: State<Float>, style: TextStyle, color: Color) {
     val left by remember(run) { derivedStateOf { ceil(run.plan.seconds - elapsed.value).toInt() } }
-    val colors = Look.colors
-    val color = when {
-        run.phase == Phase.Paused -> colors.soft
-        left < 0 -> colors.danger
-        left <= 10 -> colors.accent
-        else -> colors.ink
-    }
-    Box(Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.Center) {
-        RollingText(if (left < 0) "+${clock(-left)}" else clock(left), Look.type.digits, color)
-    }
+    RollingText(if (left < 0) "+${clock(-left)}" else clock(left), style, color)
 }
 
-/** One quiet line: pace and fillers while live, or why nothing is being heard. */
+/** Pace and fillers while live, or why nothing is being heard. The dot belongs in the bright stretch. */
 @Composable
-private fun Status(run: PitchRun, heard: State<Heard>) {
+private fun Status(run: PitchRun, heard: State<Heard>, skin: Skin) {
+    val pace by remember(run) { derivedStateOf { if (run.phase == Phase.Live && run.problem == null) recentPace(heard.value.words) else null } }
+    val place by animateFloatAsState(((pace ?: 145) - 90) / 110f, tween(700, easing = Settle))
+    val shown by animateFloatAsState(if (pace == null) 0f else 1f, tween(300))
+    val colors = Look.colors
     val line by remember(run) {
         derivedStateOf {
             val problem = run.problem
@@ -254,13 +360,23 @@ private fun Status(run: PitchRun, heard: State<Heard>) {
             }
         }
     }
-    Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp).heightIn(min = 36.dp), contentAlignment = Alignment.TopCenter) {
-        Text(line, style = Look.type.small, color = Look.colors.soft)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(line, style = Look.type.small, color = colors.soft, align = TextAlign.Center)
+        if (run.problem == null) Canvas(Modifier.padding(top = 10.dp).widthIn(max = 320.dp).fillMaxWidth().height(12.dp).clearAndSetSemantics {}) {
+            val tall = 4.dp.toPx()
+            val y = (size.height - tall) / 2
+            val round = CornerRadius(tall / 2)
+            drawRoundRect(colors.line, Offset(0f, y), Size(size.width, tall), round)
+            drawRoundRect(skin.bright, Offset(size.width * 40 / 110, y), Size(size.width * 30 / 110, tall), round, alpha = .35f + .3f * shown)
+            val x = size.width * place.coerceIn(0f, 1f)
+            drawCircle(colors.paper, 8.dp.toPx() * shown, Offset(x, size.height / 2))
+            drawCircle(skin.bright, 6.dp.toPx() * shown, Offset(x, size.height / 2))
+        }
     }
 }
 
 @Composable
-private fun SectionPrompt(mode: Mode, current: Int) {
+private fun SectionPrompt(mode: Mode, current: Int, skin: Skin) {
     AnimatedContent(
         current, Modifier.fillMaxSize(),
         transitionSpec = {
@@ -268,16 +384,16 @@ private fun SectionPrompt(mode: Mode, current: Int) {
         },
     ) { index ->
         val section: Section = mode.sections[index]
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.Center) {
-            Text(section.name, style = Look.type.display)
-            Text(section.prompt, Modifier.padding(top = 10.dp), style = Look.type.reading)
-            mode.sections.getOrNull(index + 1)?.let { Text("Next: ${it.name.lowercase()}", Modifier.padding(top = 24.dp), color = Look.colors.soft) }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(section.name, style = Look.type.poster.copy(fontSize = 36.sp, lineHeight = 42.sp), color = skin.bright, align = TextAlign.Center)
+            Text(section.prompt, Modifier.padding(top = 6.dp), style = Look.type.reading.copy(fontSize = 18.sp), align = TextAlign.Center)
+            mode.sections.getOrNull(index + 1)?.let { Text("Next: ${it.name.lowercase()}", Modifier.padding(top = 12.dp), style = Look.type.small, color = Look.colors.soft) }
         }
     }
 }
 
 @Composable
-private fun Slides(run: PitchRun, material: Material) {
+private fun Slides(run: PitchRun, material: Material, skin: Skin) {
     val pager = rememberPagerState(run.slide) { material.segments.size }
     LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.collect(run::showSlide) }
     // Arrow keys move the slide first, and the pager follows.
@@ -285,9 +401,11 @@ private fun Slides(run: PitchRun, material: Material) {
     Column(Modifier.fillMaxSize()) {
         HorizontalPager(pager, Modifier.weight(1f), beyondViewportPageCount = 1) { page ->
             val slide = material.segments[page]
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (slide.title.isNotBlank()) Text(slide.title, style = Look.type.title)
-                if (slide.body.isNotBlank()) Text(slide.body, style = if (slide.notes.isBlank()) Look.type.reading else Look.type.body, color = if (slide.notes.isBlank()) Look.colors.ink else Look.colors.soft)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Panel(Modifier.heightIn(min = 120.dp)) {
+                    if (slide.title.isNotBlank()) Text(slide.title, style = Look.type.title, color = skin.bright)
+                    if (slide.body.isNotBlank()) Text(slide.body, Modifier.padding(top = 10.dp), style = if (slide.notes.isBlank()) Look.type.reading else Look.type.body)
+                }
                 if (slide.notes.isNotBlank()) Text(slide.notes, style = Look.type.reading.copy(fontSize = 20.sp, lineHeight = 34.sp))
             }
         }
@@ -374,7 +492,7 @@ private fun Prompter(material: Material, elapsed: State<Float>, heard: State<Hea
 
 /** The last few seconds of your voice, sliding past. */
 @Composable
-private fun Voice(heard: State<Heard>, live: Boolean) {
+private fun Voice(heard: State<Heard>, live: Boolean, color: Color) {
     val colors = Look.colors
     var head by remember { mutableFloatStateOf(0f) }
     LaunchedEffect(live) {
@@ -385,17 +503,17 @@ private fun Voice(heard: State<Heard>, live: Boolean) {
             last = now
         }
     }
-    Canvas(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(44.dp).semantics { contentDescription = "Voice level" }) {
+    Canvas(Modifier.fillMaxWidth().padding(horizontal = 20.dp).height(40.dp).graphicsLayer {}.semantics { contentDescription = "Voice level" }) {
         val levels = heard.value.levels
         val step = 7.dp.toPx()
-        val bar = 3.dp.toPx()
+        val bar = 4.dp.toPx()
         var i = levels.lastIndex
         while (i >= 0) {
             val x = size.width - (head - i) * step
             if (x < 0f) break
             if (x <= size.width - bar) {
                 val tall = ((levels[i] - 25) / 65f).coerceIn(.05f, 1f) * size.height
-                drawRect(if (live) colors.ink else colors.soft, Offset(x, (size.height - tall) / 2), Size(bar, tall))
+                drawRoundRect(if (live) color else colors.soft, Offset(x, (size.height - tall) / 2), Size(bar, tall), CornerRadius(bar / 2))
             }
             i--
         }
@@ -403,9 +521,9 @@ private fun Voice(heard: State<Heard>, live: Boolean) {
 }
 
 @Composable
-private fun Controls(run: PitchRun) {
+private fun Controls(run: PitchRun, skin: Skin) {
     val paused = run.phase == Phase.Paused
-    Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         AnimatedContent(paused, Modifier.weight(1f), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }) { stopped ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (stopped) {
@@ -416,6 +534,6 @@ private fun Controls(run: PitchRun) {
                 }
             }
         }
-        SolidButton(if (run.phase == Phase.Saving) "Saving" else "Finish", Modifier.weight(if (paused) .7f else 1f), enabled = run.phase != Phase.Saving) { run.finish() }
+        SolidButton(if (run.phase == Phase.Saving) "Saving" else "Finish", Modifier.weight(if (paused) .7f else 1f), enabled = run.phase != Phase.Saving, fill = skin.bright, on = Inks.ink) { run.finish() }
     }
 }

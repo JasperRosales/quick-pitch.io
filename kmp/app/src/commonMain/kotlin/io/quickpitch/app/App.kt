@@ -5,7 +5,9 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -21,9 +23,10 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
@@ -35,9 +38,11 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.quickpitch.app.screens.EditorScreen
 import io.quickpitch.app.screens.HistoryTab
@@ -49,6 +54,8 @@ import io.quickpitch.app.screens.ReviewScreen
 import io.quickpitch.app.screens.SettingsScreen
 import io.quickpitch.app.screens.SetupScreen
 import io.quickpitch.app.screens.StageScreen
+import io.quickpitch.app.ui.Icon
+import io.quickpitch.app.ui.Icons
 import io.quickpitch.app.ui.LocalKeyboardInUse
 import io.quickpitch.app.ui.Look
 import io.quickpitch.app.ui.Notice
@@ -71,6 +78,26 @@ fun Modifier.sharedTopic(topic: String): Modifier {
             rememberSharedContentState("topic $topic"), visibility,
             enter = fadeIn(tween(250)), exit = fadeOut(tween(250)),
             boundsTransform = { _, _ -> tween(520, easing = Settle) },
+            // Topics ride on top of the poster they're printed on.
+            zIndexInOverlay = 1f,
+        )
+    }
+}
+
+/**
+ * Carries the poster itself: from the wall at home, to the card you prepare on, to the whole screen as you
+ * walk on stage, and back to a card with your score.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedPoster(): Modifier {
+    val (shared, visibility) = LocalShared.current ?: return this
+    return with(shared) {
+        this@sharedPoster.sharedBounds(
+            rememberSharedContentState("poster"), visibility,
+            enter = fadeIn(tween(320)), exit = fadeOut(tween(320)),
+            boundsTransform = { _, _ -> tween(560, easing = Settle) },
+            resizeMode = SharedTransitionScope.ResizeMode.RemeasureToBounds,
         )
     }
 }
@@ -149,28 +176,37 @@ private fun Home(app: AppState) {
     }
 }
 
+private val Tab.icon get() = when (this) {
+    Tab.Pitch -> Icons.Mic
+    Tab.Materials -> Icons.Papers
+    Tab.History -> Icons.Trend
+}
+
 @Composable
 private fun Tabs(selected: Tab, onSelect: (Tab) -> Unit) {
     val colors = Look.colors
-    val place by animateFloatAsState(selected.ordinal.toFloat(), tween(380, easing = Settle))
+    val place by animateFloatAsState(selected.ordinal.toFloat(), spring(dampingRatio = .75f, stiffness = 380f))
     Box(
         Modifier.fillMaxWidth().background(colors.paper)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
         contentAlignment = Alignment.Center,
     ) {
         Row(
-            Modifier.fillMaxWidth().drawBehind {
-                drawRect(colors.line, size = Size(size.width, 1.dp.toPx()))
+            Modifier.widthIn(max = 600.dp).fillMaxWidth().drawBehind {
                 val width = size.width / Tab.entries.size
-                drawRect(colors.ink, Offset(width * place, 0f), Size(width, 2.dp.toPx()))
+                val pill = Size(60.dp.toPx(), 32.dp.toPx())
+                drawRoundRect(colors.ink, Offset(width * (place + .5f) - pill.width / 2, 6.dp.toPx()), pill, CornerRadius(pill.height / 2))
             },
         ) {
             for (tab in Tab.entries) {
-                Box(
-                    Modifier.weight(1f).selectable(tab == selected, interactionSource = null, indication = null, role = Role.Tab) { onSelect(tab) }.heightIn(min = 56.dp),
-                    contentAlignment = Alignment.Center,
+                val chosen = tab == selected
+                Column(
+                    Modifier.weight(1f).selectable(chosen, interactionSource = null, indication = null, role = Role.Tab) { onSelect(tab) }.padding(top = 11.dp, bottom = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(tab.name, style = if (tab == selected) Look.type.strong else Look.type.body, color = if (tab == selected) colors.ink else colors.soft)
+                    val tint by animateColorAsState(if (chosen) colors.paper else colors.soft, tween(200))
+                    Icon(tab.icon, null, tint = tint)
+                    Text(tab.name, Modifier.padding(top = 7.dp), style = if (chosen) Look.type.small.copy(fontWeight = FontWeight.SemiBold) else Look.type.small, color = if (chosen) colors.ink else colors.soft)
                 }
             }
         }

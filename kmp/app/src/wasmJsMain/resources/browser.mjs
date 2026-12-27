@@ -33,12 +33,17 @@ export const deleteFile = async (key) => { await files('readwrite', (store) => s
 // ---- Microphone -------------------------------------------------------------------------------------
 
 const RATE = 16000
+let engine = null
 let model = null
 let mic = null
 
-/** Loads the recogniser only when a pitch is coming up, so the first page stays light. */
+// Starting the engine briefly blocks the page, so its code loads alongside the app instead of in the middle of an animation.
+const loadEngine = () => (engine ??= import('vosk-browser').catch((error) => { engine = null; throw error }))
+loadEngine().catch(() => {})
+
+/** Loads the 41 MB speech model only when a pitch is coming up. */
 export function prepareMic() {
-  model ??= import('vosk-browser')
+  model ??= loadEngine()
     .then((module) => (module.createModel ?? module.default.createModel)(new URL('speech-model.tar.gz', document.baseURI).href, -1))
   return model.then(() => true, () => { model = null; return false })
 }
