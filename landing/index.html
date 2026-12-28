@@ -7,7 +7,7 @@
 <meta name="description" content="Practice pitching out loud on your phone. Get a random topic, a score, and the one thing to fix next. Free, with no account and no ads.">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="Quick Pitch">
-<meta property="og:description" content="Get a random topic, pitch it out loud, and find out what to fix next. Free for Android and iPhone.">
+<meta property="og:description" content="Get a random topic, pitch it out loud, and find out what to fix next. Free for Android. Coming soon to iPhone.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://quick-pitch-io.netlify.app/">
 <meta property="og:image" content="https://quick-pitch-io.netlify.app/assets/banner.png">
@@ -109,6 +109,7 @@ li p{color:var(--soft);max-width:52ch}
 .phone ol{display:grid;gap:20px;margin-block:26px 34px}
 .phone ol h3{font-size:19px}
 .phone .btn{margin-top:auto}
+.phone .later{margin-block:26px 34px;color:var(--soft)}
 .phone .note{margin-top:14px}
 /* The space below clears the badge Netlify adds to free sites. */
 footer{font-size:15px;padding-block:28px 92px}
@@ -148,7 +149,7 @@ footer .in{display:flex;flex-wrap:wrap;gap:8px 28px}footer span{margin-right:aut
       <p>Quick Pitch gives you a topic, listens while you talk, and shows you the one thing to fix next.</p>
       <div class="row">
         <a class="btn" href="https://github.com/JasperRosales/quick-pitch.io/releases/latest/download/quick-pitch.apk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.500l5 5 5-5M5 20h14"/></svg>Download for Android</a>
-        <a class="btn line" href="#iphone">Get it on iPhone</a>
+        <span class="btn">Coming soon to iPhone</span>
       </div>
       <p class="note"><span class="ver">Latest version</span>. Free, with no account and no ads.</p>
     </div>
@@ -238,13 +239,9 @@ footer .in{display:flex;flex-wrap:wrap;gap:8px 28px}footer span{margin-right:aut
       </div>
       <div class="phone" id="iphone">
         <h3>iPhone</h3>
-        <ol>
-          <li><h3>Download it on a computer</h3><p>It isn’t on the App Store yet, and an iPhone can’t open this file by itself.</p></li>
-          <li><h3>Install it over a cable</h3><p>Use <a href="https://sideloadly.io">Sideloadly</a> or <a href="https://altstore.io">AltStore</a>, and your own Apple ID.</p></li>
-          <li><h3>Allow it on the iPhone</h3><p>Trust your Apple ID and turn on Developer Mode. <a href="https://github.com/JasperRosales/quick-pitch.io/blob/main/kmp/README.md#install-it-on-an-iphone">See the full steps</a></p></li>
-        </ol>
-        <a class="btn" id="ipa" href="https://github.com/JasperRosales/quick-pitch.io/releases/latest">Download for iPhone</a>
-        <p class="note"><span class="ver" data-file="quick-pitch.ipa">Latest version</span>. Needs iOS 15 or newer. With a free Apple ID, Apple stops the app after 7 days, until you install it again.</p>
+        <p class="later">The iPhone app isn’t ready to download yet. It will show up here when it is.</p>
+        <span class="btn">Coming soon</span>
+        <p class="note">Quick Pitch is out now for Android.</p>
       </div>
     </div>
   </div>
@@ -293,19 +290,10 @@ footer .in{display:flex;flex-wrap:wrap;gap:8px 28px}footer span{margin-right:aut
     film.replaceWith(box)
     video.focus()
   })
-  // The Android links always serve the newest release. This fills in its number and size, and finds the iPhone file.
+  // The Android links always serve the newest release. This fills in its number and size.
   fetch('https://api.github.com/repos/JasperRosales/quick-pitch.io/releases/latest').then((reply) => reply.json()).then((release) => {
-    for (const line of document.querySelectorAll('.ver')) {
-      const app = release.assets.find((file) => file.name === (line.dataset.file ?? 'quick-pitch.apk'))
-      if (app) line.textContent = `Version ${release.tag_name.replace(/^v/, '')}, ${Math.round(app.size / 1e6)} MB`
-      else line.textContent = 'Not out yet'
-    }
-    const ipa = document.getElementById('ipa'), file = release.assets.find((file) => file.name === 'quick-pitch.ipa')
-    if (file) ipa.href = file.browser_download_url
-    else {
-      ipa.textContent = 'Coming in the next version'
-      ipa.removeAttribute('href')
-    }
+    const app = release.assets.find((file) => file.name === 'quick-pitch.apk')
+    for (const line of document.querySelectorAll('.ver')) line.textContent = `Version ${release.tag_name.replace(/^v/, '')}, ${Math.round(app.size / 1e6)} MB`
   }).catch(() => {})
 }
 </script>

@@ -1,14 +1,17 @@
 name: iPhone app
 
-# Builds and tests the iPhone app on a Mac. On main, android-release.yml runs this and publishes the result.
+# Builds and tests the iPhone app on a Mac.
+#
+# ON PAUSE: nothing starts this by itself for now. To bring the iPhone app back, uncomment "push" here and everything
+# marked "iPhone" in android-release.yml. Until then, it only runs from the Actions tab, by hand.
 on:
-  push:
-    branches-ignore: [main]
-    paths:
-      - "kmp/**"
-      - "!kmp/**/*.md"
-      - "public/model.tar.gz"
-      - ".github/workflows/iphone.yml"
+  # push:
+  #   branches-ignore: [main]
+  #   paths:
+  #     - "kmp/**"
+  #     - "!kmp/**/*.md"
+  #     - "public/model.tar.gz"
+  #     - ".github/workflows/iphone.yml"
   workflow_call:
     inputs:
       build-number:

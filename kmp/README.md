@@ -48,9 +48,11 @@ Judge smoothness on the release build. Android debug builds of any Compose app a
 
 ### Install it on an iPhone
 
-Apple only runs apps that are signed for a person's own phone, or that come from the App Store. So `quick-pitch.ipa` in each release is unsigned, and you sign it with your own Apple ID as you install it. It needs iOS 15 or newer and a Windows or Mac computer.
+> The iPhone app is on pause, so new releases have no `quick-pitch.ipa`. The last one is in [version 1.0.4](https://github.com/JasperRosales/quick-pitch.io/releases/tag/v1.0.4). You can still build it yourself on a Mac.
 
-1. On the computer, download `quick-pitch.ipa` from [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest).
+Apple only runs apps that are signed for a person's own phone, or that come from the App Store. So `quick-pitch.ipa` is unsigned, and you sign it with your own Apple ID as you install it. It needs iOS 15 or newer and a Windows or Mac computer.
+
+1. On the computer, download `quick-pitch.ipa` from [version 1.0.4](https://github.com/JasperRosales/quick-pitch.io/releases/tag/v1.0.4).
 2. Install [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io). They are made by other people, not by Apple or this project, and they sign in with your Apple ID, so you may prefer to use a spare one.
 3. Connect the iPhone with a cable, open the `.ipa` in that program and sign in.
 4. On the iPhone, open Settings, then General, then VPN & Device Management, and trust your Apple ID. On iOS 16 or newer, also turn on Developer Mode in Settings, under Privacy & Security.
@@ -59,7 +61,7 @@ With a free Apple ID, [Apple makes the app stop opening after 7 days](https://de
 
 ## Releases
 
-Every push to `main` that changes the app runs the tests, builds the Android and iPhone apps and publishes both as a new release. The latest one is always at [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest). The workflow is `.github/workflows/android-release.yml`, and you can also start it by hand from the Actions tab, where it is called **Release**. The iPhone part is in `iphone.yml` next to it. That one also runs on other branches, without publishing, and keeps pictures of the app running.
+Every push to `main` that changes the app runs the tests, builds the Android app and publishes it as a new release. The latest one is always at [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest). The workflow is `.github/workflows/android-release.yml`, and you can also start it by hand from the Actions tab, where it is called **Release**. The iPhone part, `iphone.yml` next to it, is on pause: nothing starts it except you, by hand from the Actions tab. To bring it back, uncomment `push` in that file and everything marked "iPhone" in `android-release.yml`.
 
 ### The beta
 
@@ -71,7 +73,7 @@ It's an app of its own, with a purple icon and its own pitches, so it can sit ne
 
 - **Android, from GitHub:** when a newer release is out, a bar on the home screen offers it. One tap downloads the APK, checks it against GitHub's checksum and opens the phone's installer. The first time, Android asks the person to allow installs from Quick Pitch. An APK you build yourself has a different key, so there the bar opens the website instead.
 - **Android, from Google Play:** Google updates it. Apps there aren't allowed to update themselves, so that build leaves all of this out. The builds are the `direct` and `play` flavors in `androidApp`, and `beta` is the third.
-- **iPhone:** Apple doesn't let an app install anything, so the bar opens the website with the steps.
+- **iPhone:** Apple doesn't let an app install anything, so the bar opens the website instead. While the iPhone app is on pause, there is nothing new to offer and no bar.
 
 ### The Android signing key
 

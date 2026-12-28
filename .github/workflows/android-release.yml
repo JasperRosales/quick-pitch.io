@@ -1,6 +1,7 @@
 name: Release
 
-# Every change to the app on main is tested, built and published as a new release, for Android and iPhone.
+# Every change to the app on main is tested, built and published as a new release, for Android.
+# The iPhone app is on pause. To bring it back, uncomment everything marked "iPhone" below, and "push" in iphone.yml.
 # Version numbers come from this file's run count, so renaming it would start them again from 1.
 on:
   push:
@@ -11,7 +12,7 @@ on:
       - "public/model.tar.gz"
       - ".github/workflows/android-release.yml"
       - ".github/signing-key.sh"
-      - ".github/workflows/iphone.yml"
+      # iPhone: - ".github/workflows/iphone.yml"
   workflow_dispatch:
 
 permissions:
@@ -21,10 +22,11 @@ permissions:
 concurrency: release
 
 jobs:
-  iphone:
-    uses: ./.github/workflows/iphone.yml
-    with:
-      build-number: ${{ github.run_number }}
+  # iPhone:
+  # iphone:
+  #   uses: ./.github/workflows/iphone.yml
+  #   with:
+  #     build-number: ${{ github.run_number }}
 
   build:
     runs-on: ubuntu-latest
@@ -79,7 +81,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: [build, iphone]
+    needs: [build] # iPhone: [build, iphone]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -87,7 +89,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: quick-pitch-{apk,ipa}
+          pattern: quick-pitch-apk # iPhone: quick-pitch-{apk,ipa}
           merge-multiple: true
 
       - name: Publish the release
@@ -101,11 +103,13 @@ jobs:
             echo
             echo "If you have version 1.0.2 or older, uninstall it first, which deletes the pitches saved in it. After this, the app updates itself with one tap and keeps them."
             echo
-            echo "**iPhone with iOS 15 or newer:** **quick-pitch.ipa** can't be opened on the phone itself. It has to be installed from a computer with your own Apple ID. [How to install it](https://github.com/$GH_REPO/blob/main/kmp/README.md#install-it-on-an-iphone)."
+            echo "**iPhone:** coming soon."
+            # iPhone: echo "**iPhone with iOS 15 or newer:** **quick-pitch.ipa** can't be opened on the phone itself. It has to be installed from a computer with your own Apple ID. [How to install it](https://github.com/$GH_REPO/blob/main/kmp/README.md#install-it-on-an-iphone)."
           } > notes.md
+          # iPhone: add quick-pitch.ipa after quick-pitch.apk in both lines below.
           # Running the same build again replaces its file.
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" quick-pitch.apk quick-pitch.ipa --clobber
+            gh release upload "$TAG" quick-pitch.apk --clobber
           else
-            gh release create "$TAG" quick-pitch.apk quick-pitch.ipa --target "$GITHUB_SHA" --title "Quick Pitch ${TAG#v}" --notes-file notes.md --generate-notes
+            gh release create "$TAG" quick-pitch.apk --target "$GITHUB_SHA" --title "Quick Pitch ${TAG#v}" --notes-file notes.md --generate-notes
           fi

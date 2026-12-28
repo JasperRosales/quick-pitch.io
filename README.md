@@ -4,7 +4,7 @@
 
 The Kotlin Multiplatform app (Android, iPhone, desktop and web) is in [`kmp`](kmp/README.md). The original Next.js version is in this folder.
 
-**[Download for Android or iPhone](https://github.com/JasperRosales/quick-pitch.io/releases/latest)** (iPhone needs [a few extra steps](kmp/README.md#install-it-on-an-iphone))
+**[Download for Android](https://github.com/JasperRosales/quick-pitch.io/releases/latest)** (iPhone is coming soon)
 
 ## Next.js version
 
