@@ -47,8 +47,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.activity.compose)
             implementation(libs.coroutines.android)
-            implementation(libs.vosk.android)
-            implementation("${libs.jna.get()}@aar")
+            implementation("${libs.sherpa.android.get()}@aar")
         }
         jvmMain {
             resources.srcDir(speechModel)

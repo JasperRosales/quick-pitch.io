@@ -25,6 +25,9 @@ interface Updater {
     /** This copy's own version, such as 1.0.4. */
     val version: String
 
+    /** The beta is a separate app that only moves to newer betas. */
+    val beta: Boolean get() = false
+
     /** The file in each release that is for this device. */
     val file: String
 

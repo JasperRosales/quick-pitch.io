@@ -11,6 +11,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -32,6 +33,7 @@ class Updates(
     /** This copy's own version. Null if it isn't the app's job to update it. */
     val version: String? get() = updater?.version
     val installs: Boolean get() = updater?.installs == true
+    val beta: Boolean get() = updater?.beta == true
 
     var release by mutableStateOf<Release?>(null)
         private set
@@ -58,7 +60,7 @@ class Updates(
         }
         scope.launch {
             try {
-                val latest = latest(updater.file)
+                val latest = latest(updater)
                 checked = TimeSource.Monotonic.markNow()
                 if (stage == Stage.Loading || stage == Stage.Ready) return@launch
                 if (latest != null && isNewer(latest.version, updater.version)) {
@@ -99,12 +101,15 @@ class Updates(
         note = "The installer didn't open."
     }
 
-    private suspend fun latest(file: String): Release? {
-        val reply = http.send(LATEST, mapOf("Accept" to "application/vnd.github+json"), null)
+    private suspend fun latest(updater: Updater): Release? {
+        // GitHub never calls a beta the latest release, so that one has to be picked from the list, which has the newest first.
+        val reply = http.send(if (updater.beta) "$RELEASES?per_page=30" else "$RELEASES/latest", mapOf("Accept" to "application/vnd.github+json"), null)
         check(reply.status == 200) { "GitHub answered ${reply.status}" }
-        val body = Json.parseToJsonElement(reply.body).jsonObject
+        val answer = Json.parseToJsonElement(reply.body)
+        fun file(release: JsonObject) = release.getValue("assets").jsonArray.map { it.jsonObject }.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == updater.file }
         // A release without this device's file has nothing to offer it.
-        val asset = body.getValue("assets").jsonArray.map { it.jsonObject }.firstOrNull { it["name"]?.jsonPrimitive?.contentOrNull == file } ?: return null
+        val body = if (updater.beta) answer.jsonArray.map { it.jsonObject }.firstOrNull { file(it) != null } ?: return null else answer.jsonObject
+        val asset = file(body) ?: return null
         return Release(
             version = body.getValue("tag_name").jsonPrimitive.content.removePrefix("v"),
             url = asset.getValue("browser_download_url").jsonPrimitive.content,
@@ -115,7 +120,7 @@ class Updates(
 
     companion object {
         const val PAGE = "https://quick-pitch-io.netlify.app/#get"
-        private const val LATEST = "https://api.github.com/repos/JasperRosales/quick-pitch.io/releases/latest"
+        private const val RELEASES = "https://api.github.com/repos/JasperRosales/quick-pitch.io/releases"
 
         internal fun isNewer(version: String, than: String): Boolean {
             val a = version.split('.').map { it.toIntOrNull() ?: 0 }

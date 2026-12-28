@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -51,6 +54,9 @@ import io.quickpitch.app.Plan
 import io.quickpitch.app.Screen
 import io.quickpitch.app.sharedPoster
 import io.quickpitch.app.sharedTopic
+import io.quickpitch.app.ui.Expand
+import io.quickpitch.app.ui.Field
+import io.quickpitch.app.ui.Icon
 import io.quickpitch.app.ui.Icons
 import io.quickpitch.app.ui.LineButton
 import io.quickpitch.app.ui.Look
@@ -66,7 +72,9 @@ import io.quickpitch.app.ui.Text
 import io.quickpitch.app.ui.TopBar
 import io.quickpitch.app.ui.fadeEdges
 import io.quickpitch.app.ui.outfitOf
+import io.quickpitch.app.ui.press
 import io.quickpitch.app.ui.skinOf
+import io.quickpitch.core.AiCoach
 import io.quickpitch.core.Mode
 import io.quickpitch.core.Modes
 import io.quickpitch.core.Prompt
@@ -74,6 +82,7 @@ import io.quickpitch.core.Section
 import io.quickpitch.core.clock
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 private const val SPIN = 14
 private val reelHeight = 208.dp
@@ -82,7 +91,8 @@ private val Brake = CubicBezierEasing(.1f, .7f, .1f, 1f)
 private class Deal(val prompt: Prompt, val reel: List<String>)
 
 private fun deal(app: AppState, modeId: String?): Deal {
-    val mode = modeId?.let(Modes::byId) ?: Modes.all.random()
+    // Gemini's topics come first, whatever mode they were made for.
+    val mode = modeId?.let(Modes::byId) ?: app.topics.ordered ?: Modes.all.random()
     val prompt = app.topics.draw(mode)
     return Deal(prompt, app.topics.decoys(mode, SPIN) + prompt.topic)
 }
@@ -90,13 +100,15 @@ private fun deal(app: AppState, modeId: String?): Deal {
 /** Deals a random topic, gives you a moment to think, then puts you on stage. */
 @Composable
 fun QuickScreen(app: AppState, modeId: String?) {
-    val prepSeconds = app.library.settings.collectAsState().value.prepSeconds
+    val settings by app.library.settings.collectAsState()
+    val prepSeconds = settings.prepSeconds
     var deal by remember { mutableStateOf(deal(app, modeId)) }
     val mode = deal.prompt.mode
     var seconds by remember(mode) { mutableIntStateOf(mode.defaultDuration) }
     val spin = remember { Animatable(0f) }
     val prep = remember { Animatable(1f) }
-    var landed by remember { mutableStateOf(false) }
+    var landed by remember(deal) { mutableStateOf(false) }
+    var ordering by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
 
     // The thinking time keeps running while this screen slides away.
@@ -104,14 +116,16 @@ fun QuickScreen(app: AppState, modeId: String?) {
 
     LaunchedEffect(Unit) { app.warmUp() }
     LaunchedEffect(deal) {
-        landed = false
         prep.snapTo(1f)
         spin.snapTo(0f)
         spin.animateTo(SPIN.toFloat(), tween(1900, easing = Brake))
         landed = true
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        if (prepSeconds > 0) {
-            prep.animateTo(0f, tween(prepSeconds * 1000, easing = LinearEasing))
+    }
+    // The clock waits while they ask Gemini for something else.
+    LaunchedEffect(deal, landed, ordering) {
+        if (landed && !ordering && prepSeconds > 0) {
+            prep.animateTo(0f, tween((prep.value * prepSeconds * 1000).toInt(), easing = LinearEasing))
             start()
         }
     }
@@ -142,6 +156,11 @@ fun QuickScreen(app: AppState, modeId: String?) {
                 }
             }
             Spacer(Modifier.height(12.dp))
+            OrderPanel(app, mode, settings.geminiKey.isNotBlank(), ordering, { ordering = it }) {
+                ordering = false
+                deal = deal(app, mode.id)
+            }
+            Spacer(Modifier.height(12.dp))
             TimePanel(mode, seconds) { seconds = it }
             Spacer(Modifier.height(12.dp))
             Panel {
@@ -153,6 +172,40 @@ fun QuickScreen(app: AppState, modeId: String?) {
         Row(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LineButton("Another", Modifier.weight(1f), Icons.Shuffle) { deal = deal(app, modeId) }
             SolidButton("Start", Modifier.weight(1.4f), Icons.Mic, enabled = landed) { start() }
+        }
+    }
+}
+
+/** Topics made to order. It opens on a tap, so nobody has to read about Gemini to give a quick pitch. */
+@Composable
+private fun OrderPanel(app: AppState, mode: Mode, connected: Boolean, open: Boolean, onOpen: (Boolean) -> Unit, onReady: () -> Unit) {
+    var subject by rememberSaveable { mutableStateOf("") }
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(open) {
+        if (!open) return@LaunchedEffect
+        // Once it has opened all the way, so the button at the bottom is on screen too.
+        delay(350)
+        view.bringIntoView()
+    }
+    Panel(Modifier.bringIntoViewRequester(view)) {
+        Row(Modifier.fillMaxWidth().press { if (!app.inventing) onOpen(!open) }, verticalAlignment = Alignment.CenterVertically) {
+            PanelTitle(Icons.Spark, "Topics from Gemini", Modifier.weight(1f))
+            Icon(if (open) Icons.Close else Icons.Plus, if (open) "Close" else "Open")
+        }
+        Expand(open) {
+            Column {
+                Text(
+                    if (connected) "Name a subject, or leave it empty for a surprise. Your thinking time is on hold."
+                    else "Connect Gemini once, for free, and it writes topics about anything you like.",
+                    Modifier.padding(top = 10.dp), color = Look.colors.soft,
+                )
+                if (connected) {
+                    Field(subject, { subject = it.take(AiCoach.LONGEST_SUBJECT) }, "Food business, basketball, exams", Modifier.fillMaxWidth().padding(top = 14.dp))
+                    SolidButton(if (app.inventing) "Writing topics" else "Write topics", Modifier.fillMaxWidth().padding(top = 16.dp), Icons.Spark, enabled = !app.inventing) {
+                        app.inventTopics(mode, subject, onReady)
+                    }
+                } else SolidButton("Connect Gemini", Modifier.fillMaxWidth().padding(top = 16.dp), Icons.Key) { app.open(Screen.Preferences) }
+            }
         }
     }
 }

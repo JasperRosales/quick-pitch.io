@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.quickpitch.core.Ear
 import io.quickpitch.core.FeedbackEngine
 import io.quickpitch.core.Heard
 import io.quickpitch.core.Library
@@ -34,7 +35,9 @@ class PitchRun(private val app: AppState, val plan: Plan) {
         private set
     var slide by mutableIntStateOf(0)
         private set
+    /** Straight from the microphone. Put it through [ear] before anyone sees it. */
     val heard: StateFlow<Heard> get() = app.platform.mic.heard
+    val ear = Ear("${plan.topic} ${plan.stance.orEmpty()}", plan.material?.segments.orEmpty().joinToString(" ") { it.spoken })
 
     private val id = AppState.newId()
     private val marks = mutableListOf(Mark(0, 0f))
@@ -107,7 +110,7 @@ class PitchRun(private val app: AppState, val plan: Plan) {
         banked = seconds
         phase = Phase.Saving
         job = app.scope.launch {
-            val heard = app.platform.mic.stop()
+            val heard = ear.hear(app.platform.mic.stop())
             val recorded = problem == null && app.library.settings.value.keepAudio
             if (seconds < MIN_SECONDS) {
                 if (recorded) app.forget(Library.audioKey(id))

@@ -5,20 +5,27 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-/** Android's packager unpacks assets ending in .gz, so the speech model travels under a neutral name. */
-abstract class BundleSpeechModel : DefaultTask() {
-    @get:InputFile abstract val model: RegularFileProperty
+/** The speech model, unpacked where Android's packager expects assets. */
+abstract class BundleSpeechModel @Inject constructor(private val files: FileSystemOperations, private val archives: ArchiveOperations) : DefaultTask() {
+    @get:InputFiles abstract val model: ConfigurableFileCollection
     @get:OutputDirectory abstract val output: DirectoryProperty
 
     @TaskAction
-    fun copy() {
-        model.get().asFile.copyTo(output.get().file("speech-model.bin").asFile, overwrite = true)
+    fun unpack() {
+        files.sync {
+            from(archives.tarTree(archives.bzip2(model.singleFile))) {
+                include("*/*.onnx", "*/tokens.txt")
+                eachFile { path = "speech/$name" }
+                includeEmptyDirs = false
+            }
+            into(output)
+        }
     }
 }
 
-val bundleSpeechModel = tasks.register<BundleSpeechModel>("bundleSpeechModel") {
-    model.set(rootDir.resolve("../public/model.tar.gz"))
-}
+val speechModel = configurations.create("speechModel") { isTransitive = false }
+
+val bundleSpeechModel = tasks.register<BundleSpeechModel>("bundleSpeechModel") { model.from(speechModel) }
 
 // The build server passes both of these in. A local build is version 1.0.0 with the debug key.
 val buildNumber = providers.gradleProperty("buildNumber").orNull?.toInt() ?: 0
@@ -34,13 +41,26 @@ android {
         targetSdk = 37
         versionCode = maxOf(1, buildNumber)
         versionName = "1.0.$buildNumber"
+        manifestPlaceholders["name"] = "Quick Pitch"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
-    // The same app twice: the APK on GitHub updates itself, and the one for Google Play leaves that to Google.
+    // The same app three times: the APK on GitHub updates itself, the one for Google Play leaves that to Google, and the
+    // beta is an app of its own, so people can try what's next without giving up the version they have.
     flavorDimensions += "store"
     productFlavors {
         create("direct") { dimension = "store" }
         create("play") { dimension = "store" }
+        create("beta") {
+            dimension = "store"
+            applicationIdSuffix = ".beta"
+            versionName = "1.1-beta.$buildNumber"
+            manifestPlaceholders["name"] = "Quick Pitch Beta"
+        }
+    }
+    sourceSets.getByName("beta") {
+        manifest.srcFile("src/direct/AndroidManifest.xml")
+        kotlin.directories.add("src/direct/kotlin")
+        res.directories.add("src/direct/res")
     }
     signingConfigs {
         if (releaseKey != null) create("release") {
@@ -63,7 +83,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-    androidResources { noCompress += "bin" }
+    // Squeezes the speech engine as well, which takes a good 40 MB off the download.
+    packaging.jniLibs.useLegacyPackaging = true
 }
 
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_11) } }
@@ -73,6 +94,7 @@ androidComponents.onVariants { variant ->
 }
 
 dependencies {
+    speechModel("${libs.speech.model.get()}@tar.bz2")
     implementation(project(":app"))
     implementation(libs.activity.compose)
     implementation(libs.splashscreen)

@@ -9,6 +9,7 @@ import io.quickpitch.core.CoachException
 import io.quickpitch.core.Library
 import io.quickpitch.core.Material
 import io.quickpitch.core.MaterialKind
+import io.quickpitch.core.Mode
 import io.quickpitch.core.Modes
 import io.quickpitch.core.OnlineTopics
 import io.quickpitch.core.Session
@@ -77,6 +78,10 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
 
     /** The session waiting on Gemini, if any. */
     var coaching by mutableStateOf<String?>(null)
+        private set
+
+    /** Gemini is writing topics. */
+    var inventing by mutableStateOf(false)
         private set
 
     init {
@@ -216,6 +221,23 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
                 notice = e.message
             } finally {
                 coaching = null
+            }
+        }
+    }
+
+    /** Has Gemini write topics for [mode], which are then the next ones dealt. */
+    fun inventTopics(mode: Mode, subject: String, onReady: () -> Unit) {
+        if (inventing) return
+        inventing = true
+        notice = null
+        scope.launch {
+            try {
+                topics.add(mode, coach.topics(mode, subject, library.settings.value.geminiKey))
+                onReady()
+            } catch (e: CoachException) {
+                notice = e.message
+            } finally {
+                inventing = false
             }
         }
     }

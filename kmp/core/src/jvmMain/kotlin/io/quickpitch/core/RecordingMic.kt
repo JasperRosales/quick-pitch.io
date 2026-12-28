@@ -5,7 +5,10 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -16,8 +19,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.vosk.Model
-import org.vosk.Recognizer
 
 const val SAMPLE_RATE = 16_000
 
@@ -28,10 +29,30 @@ interface PcmSource {
     fun close()
 }
 
+/** Turns sound into words. Each pitch gets its own. */
+interface Recogniser {
+    /** Takes in more sound and returns the words that are now certain. */
+    fun accept(samples: ShortArray): List<Word>
+
+    /** What it makes of the sound since the last certain word. It may still change. */
+    val partial: String
+
+    /** Returns the words still in the air once the sound has ended. */
+    fun finish(): List<Word>
+    fun close()
+}
+
+fun interface SpeechEngine {
+    /** Loads the speech model, which can take a moment, and returns a way to start listening. Throws if it can't run here. */
+    fun load(): () -> Recogniser
+}
+
 /** One microphone stream feeds the recording, the level meter and the recogniser, all off the main thread. */
-class VoskMic(
-    private val model: SpeechModel,
+class RecordingMic(
+    private val engine: SpeechEngine,
     private val audioFile: (String) -> File,
+    /** How long the end of a pitch waits for a slow phone to catch up. What it hasn't got to by then is left out. */
+    private val patience: Duration = 10.seconds,
     /** Asks for permission if needed, then opens the microphone. */
     private val open: suspend () -> Result<PcmSource>,
 ) : PitchMic {
@@ -39,7 +60,7 @@ class VoskMic(
     override val heard: StateFlow<Heard> = _heard.asStateFlow()
 
     private val loading = Mutex()
-    private var loaded: Model? = null
+    private var loaded: (() -> Recogniser)? = null
     private var worker: Thread? = null
 
     @Volatile private var running = false
@@ -47,10 +68,10 @@ class VoskMic(
 
     override suspend fun prepare(): Boolean = load() != null
 
-    private suspend fun load(): Model? = loading.withLock {
+    private suspend fun load(): (() -> Recogniser)? = loading.withLock {
         loaded ?: withContext(Dispatchers.IO) {
             // UnsatisfiedLinkError on an unsupported processor is an Error, not an Exception.
-            try { Model(model.install().path) } catch (_: Exception) { null } catch (_: LinkageError) { null }
+            try { engine.load() } catch (_: Exception) { null } catch (_: LinkageError) { null }
         }.also { loaded = it }
     }
 
@@ -61,14 +82,14 @@ class VoskMic(
         halt()
         _heard.value = Heard()
         val source = open().getOrElse { return if (it is SecurityException) MicProblem.Denied else MicProblem.Missing }
-        val model = try { load() } catch (e: CancellationException) { source.close(); throw e }
-        if (model == null) {
+        val listener = try { load() } catch (e: CancellationException) { source.close(); throw e }
+        if (listener == null) {
             source.close()
             return MicProblem.Model
         }
         paused = false
         running = true
-        worker = thread(name = "pitch-mic", priority = Thread.MAX_PRIORITY) { listen(source, model, audioKey?.let(audioFile)) }
+        worker = thread(name = "pitch-mic", priority = Thread.MAX_PRIORITY) { listen(source, listener, audioKey?.let(audioFile)) }
         null
     }
 
@@ -84,9 +105,11 @@ class VoskMic(
         return _heard.value
     }
 
-    private fun listen(source: PcmSource, model: Model, file: File?) {
+    private fun listen(source: PcmSource, listener: () -> Recogniser, file: File?) {
         val recording = file?.let(::WavWriter)
-        val recognizer = Recognizer(model, SAMPLE_RATE.toFloat()).apply { setWords(true) }
+        val sound = LinkedBlockingQueue<ShortArray>()
+        // Recognising comes in bursts, so it gets a thread of its own. Otherwise the levels on screen would stutter with it.
+        val words = thread(name = "pitch-words") { recognise(sound, listener) }
         val meter = LevelMeter(SAMPLE_RATE) { level -> _heard.update { it.copy(levels = it.levels + level) } }
         val buffer = ShortArray(SAMPLE_RATE / 10)
         try {
@@ -96,21 +119,42 @@ class VoskMic(
                 // Keep draining while paused so old sound doesn't leak in on resume.
                 if (paused) continue
                 recording?.write(buffer, count)
+                sound.put(buffer.copyOf(count))
                 meter.accept(buffer, count)
-                if (recognizer.acceptWaveForm(buffer, count)) finish(recognizer.result)
-                else VoskJson.partial(recognizer.partialResult).let { text -> if (text != _heard.value.partial) _heard.update { it.copy(partial = text) } }
             }
-            finish(recognizer.finalResult)
         } finally {
             source.close()
-            recognizer.close()
             recording?.close()
+            sound.put(END)
+            words.join(patience.inWholeMilliseconds)
+            if (words.isAlive) {
+                sound.clear()
+                sound.put(END)
+                words.join()
+            }
         }
     }
 
-    private fun finish(result: String) {
-        val words = VoskJson.words(result)
-        _heard.update { it.copy(words = it.words + words, partial = "") }
+    private fun recognise(sound: LinkedBlockingQueue<ShortArray>, listener: () -> Recogniser) {
+        val recogniser = listener()
+        try {
+            while (true) {
+                val samples = sound.take()
+                if (samples === END) break
+                show(recogniser.accept(samples), recogniser.partial)
+            }
+            show(recogniser.finish(), "")
+        } finally {
+            recogniser.close()
+        }
+    }
+
+    private fun show(words: List<Word>, partial: String) {
+        if (words.isNotEmpty() || partial != _heard.value.partial) _heard.update { it.copy(words = if (words.isEmpty()) it.words else it.words + words, partial = partial) }
+    }
+
+    private companion object {
+        val END = ShortArray(0)
     }
 }
 

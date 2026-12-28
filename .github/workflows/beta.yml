@@ -1,0 +1,74 @@
+name: Beta
+
+# Every change to the app on the beta branch becomes a test version. It installs next to the real app, and GitHub lists it as
+# a pre-release, so the website and the real app's updates never see it.
+on:
+  push:
+    branches: [beta]
+    paths:
+      - "kmp/**"
+      - ".github/workflows/beta.yml"
+      - ".github/signing-key.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time and in order, so a newer beta never gets an older build.
+concurrency:
+  group: beta
+
+jobs:
+  android:
+    if: github.ref == 'refs/heads/beta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # Reading a draft release, where the signing key is, takes write access. So does publishing.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Accept the Android SDK licences
+        run: (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+
+      - name: Get the signing key
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: .github/signing-key.sh
+
+      - name: Test and build
+        working-directory: kmp
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ANDROID_KEYSTORE_PASSWORD="$(cat "$RUNNER_TEMP/password.txt")" ./gradlew --no-daemon --continue :core:jvmTest :app:jvmTest :androidApp:assembleBetaRelease "-PbuildNumber=$BUILD_NUMBER"
+
+      - name: Publish the beta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v1.1-beta.${{ github.run_number }}
+        run: |
+          cp kmp/androidApp/build/outputs/apk/beta/release/androidApp-beta-release.apk quick-pitch-beta.apk
+          {
+            echo "**This is a test version for Android 7 or newer.** Download **quick-pitch-beta.apk** below and open it."
+            echo
+            echo "It installs as its own app, Quick Pitch Beta, with a purple icon. The real app and the pitches saved in it stay as they are. Newer betas install over this one with one tap."
+          } > notes.md
+          # Running the same build again replaces its file.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" quick-pitch-beta.apk --clobber
+          else
+            gh release create "$TAG" quick-pitch-beta.apk --prerelease --target "$GITHUB_SHA" --title "Quick Pitch Beta ${TAG#v1.1-beta.}" --notes-file notes.md
+          fi

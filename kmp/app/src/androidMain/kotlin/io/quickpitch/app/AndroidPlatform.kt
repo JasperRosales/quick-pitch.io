@@ -25,11 +25,9 @@ import androidx.compose.ui.platform.LocalContext
 import io.quickpitch.core.AudioPlayer
 import io.quickpitch.core.FileStore
 import io.quickpitch.core.PcmSource
+import io.quickpitch.core.RecordingMic
 import io.quickpitch.core.SAMPLE_RATE
-import io.quickpitch.core.SpeechModel
-import io.quickpitch.core.VoskMic
 import io.quickpitch.core.jvmHttp
-import java.io.File
 import java.io.IOException
 import java.text.DateFormat
 import java.util.Date
@@ -59,10 +57,9 @@ class PermissionGate {
 
 fun androidPlatform(context: Context, permission: PermissionGate, updater: Updater?): Platform {
     val store = FileStore(context.filesDir)
-    val model = SpeechModel(File(context.noBackupFilesDir, "speech-model")) { context.assets.open("speech-model.bin") }
     return Platform(
         store = store,
-        mic = VoskMic(model, store::file) {
+        mic = RecordingMic(SherpaEngine(context), store::file) {
             // Leaving while it opens must not lose track of an open microphone.
             if (permission.request(context)) withContext(NonCancellable) { withContext(Dispatchers.IO) { runCatching { MicSource() } } } else Result.failure(SecurityException())
         },

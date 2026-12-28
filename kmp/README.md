@@ -6,13 +6,14 @@ Practice pitching out loud and get feedback on every take. One codebase for Andr
 
 - **Quick pitch.** Deals a random topic, gives you a moment to think, then puts you on stage.
 - **Topics that keep growing.** The app downloads its topic list from [`topics.md`](../topics.md), so new ones reach people without an update. Offline, it uses the last list it got.
+- **Topics to order.** With Gemini connected, it writes ten new topics for the mode you're in, about any subject you name.
 - **Seven modes.** Business, Debate, Elevator, Sales, Academic, Interview and Story. Each has its own topics, time limits, structure, scoring weights and follow-up questions.
 - **Your own material.** Import PowerPoint, Word, PDF, text or Markdown, or write a script in the app. Scripts become a teleprompter that follows your voice. Slides show your speaker notes and record how long you spent on each.
 - **On stage.** Countdown timer split into the parts of the pitch, pause and resume, live pace and filler count.
 - **Feedback every time.** Pace, clarity, structure, persuasion, delivery and timing, plus one thing to fix and a drill for it. Play the recording back from any word.
 - **History.** Every pitch, score and recording, with your trend over time.
 
-Speech recognition, scoring and storage all happen on the device. Gemini feedback is optional, and only the transcript is sent, only when you ask. With a free key, Google may use what you send to improve its products.
+Speech recognition, scoring and storage all happen on the device. Gemini is optional and only used when you ask. For feedback it gets the transcript, and for new topics only the kind of pitch and the subject you type. With a free key, Google may use what you send to improve its products.
 
 ### Connecting Gemini
 
@@ -60,10 +61,16 @@ With a free Apple ID, [Apple makes the app stop opening after 7 days](https://de
 
 Every push to `main` that changes the app runs the tests, builds the Android and iPhone apps and publishes both as a new release. The latest one is always at [releases/latest](https://github.com/JasperRosales/quick-pitch.io/releases/latest). The workflow is `.github/workflows/android-release.yml`, and you can also start it by hand from the Actions tab, where it is called **Release**. The iPhone part is in `iphone.yml` next to it. That one also runs on other branches, without publishing, and keeps pictures of the app running.
 
+### The beta
+
+New things go to the `beta` branch first. Every push there that changes the app publishes a test version for Android, called **Quick Pitch Beta**, as a pre-release on the [Releases page](https://github.com/JasperRosales/quick-pitch.io/releases). The workflow is `.github/workflows/beta.yml`.
+
+It's an app of its own, with a purple icon and its own pitches, so it can sit next to the real one. It offers newer betas with the same one-tap update, and never moves to a normal release. The website and the real app don't see betas. When a beta is good, merge `beta` into `main`.
+
 ### How updates reach people
 
 - **Android, from GitHub:** when a newer release is out, a bar on the home screen offers it. One tap downloads the APK, checks it against GitHub's checksum and opens the phone's installer. The first time, Android asks the person to allow installs from Quick Pitch. An APK you build yourself has a different key, so there the bar opens the website instead.
-- **Android, from Google Play:** Google updates it. Apps there aren't allowed to update themselves, so that build leaves all of this out. The two builds are the `direct` and `play` flavors in `androidApp`.
+- **Android, from Google Play:** Google updates it. Apps there aren't allowed to update themselves, so that build leaves all of this out. The builds are the `direct` and `play` flavors in `androidApp`, and `beta` is the third.
 - **iPhone:** Apple doesn't let an app install anything, so the bar opens the website with the steps.
 
 ### The Android signing key
@@ -93,9 +100,12 @@ The app and its Google Play listing both link to [PRIVACY.md](../PRIVACY.md). Up
 | `androidApp` | The Android entry point and packaging. |
 | `iosApp` | The Xcode project: the iPhone entry point, the speech engine wrapper and a test that runs the whole app. |
 
-The speech engine is [Vosk](https://alphacephei.com/vosk/). Its iPhone build comes from the [react-native-vosk](https://github.com/riderodd/react-native-vosk) package, which `iosApp/speech.sh` downloads and checks against a known hash.
+### Speech
 
-The speech model is `../public/model.tar.gz`, the file the original web app uses. The build bundles it from there, so keep it if you remove the Next.js app.
+- **Android** uses [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0) with the English community model from [Kroko ASR](https://huggingface.co/Banafo/Kroko-ASR) by Banafo ([CC BY-SA](https://github.com/kroko-ai/kroko-onnx)), unchanged. The model's licence asks for that credit, which the app also gives in Settings. Gradle downloads both from sherpa-onnx's releases and checks them against the hashes in `gradle/verification-metadata.xml`.
+- **iPhone, desktop and web** use [Vosk](https://alphacephei.com/vosk/). Its iPhone build comes from the [react-native-vosk](https://github.com/riderodd/react-native-vosk) package, which `iosApp/speech.sh` downloads and checks against a known hash. The model is `../public/model.tar.gz`, the file the original web app uses, so keep it if you remove the Next.js app.
+
+Many accents say v like b, f like p, and th like t or d, so "voting" can come out as "boating" with any engine. `Ear.kt` in `core` puts such words right on every platform, using the topic, the script and a few clues. Its word lists, in `EarWords.kt`, were made from the [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) and [wordfreq](https://github.com/rspeer/wordfreq).
 
 To add or change random topics, edit [`topics.md`](../topics.md) on `main`. That doesn't start a release. The app looks for a new list each time it starts, and when you come back to it after six hours. The topics in `Modes.kt` are for people who have never been online.
 
@@ -105,6 +115,7 @@ To add a mode, add an entry to `core/src/commonMain/kotlin/io/quickpitch/core/Mo
 
 - The speech model understands English only.
 - Structure is judged by listening for typical phrases, so an unusual wording can be missed.
-- The recogniser drops some "um"s, so treat the filler count as a minimum.
+- Sound-alike words are only put right when the topic, the script or a clue points to the other one, so some still slip through.
+- The recogniser drops some "um"s, more of them outside Android, so treat the filler count as a minimum.
 - Slides show their text and notes, not their pictures.
 - Google Play takes an app bundle, not an APK. Build one with `./gradlew :androidApp:bundlePlayRelease`.

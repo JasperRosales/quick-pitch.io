@@ -254,6 +254,69 @@ class SturdyTest {
     }
 
     @Test
+    fun geminiWritesTopicsToOrder() = runDesktopComposeUiTest(width = 360, height = 740) {
+        var asked = ""
+        var broken = true
+        val app = app(Http { url, _, body ->
+            when {
+                "generateContent" !in url -> HttpReply(404, "")
+                broken -> HttpReply(429, "")
+                else -> HttpReply(200, """{"candidates":[{"content":{"parts":[{"text":"[\"A taho cart app\",\"Rent a wok\"]"}]}}]}""").also { asked = body.orEmpty() }
+            }
+        })
+        setContent { App(app) }
+        waitFor("Quick pitch")
+        mainClock.autoAdvance = false
+        fun later(millis: Long) { mainClock.advanceTimeBy(millis); Thread.sleep(150); mainClock.advanceTimeBy(500) }
+        runOnUiThread { app.open(Screen.Quick("business")) }
+        later(3000)
+        onNodeWithText("Topics from Gemini").performClick()
+        later(600)
+        onNodeWithText("Connect Gemini").assertIsDisplayed()
+        shot("54-topics-connect")
+        runOnUiThread { app.update { it.copy(geminiKey = "k") } }
+        later(600)
+        // The thinking time is 30 seconds, but the clock is on hold while this is open.
+        later(60_000)
+        assertEquals(Screen.Quick("business"), app.screen)
+        onNodeWithContentDescription("Food business", substring = true).performTextInput("street food")
+        shot("55-topics")
+        onNodeWithText("Write topics").performClick()
+        later(600)
+        assertEquals("Gemini's limit is used up for now. Try again in a minute.", app.notice)
+        broken = false
+        onNodeWithText("Write topics").performClick()
+        later(3000)
+        assertTrue("street food" in asked)
+        onNodeWithContentDescription("A taho cart app").assertExists()
+        shot("56-topic-from-gemini")
+        onNodeWithText("Another").performClick()
+        later(3000)
+        onNodeWithContentDescription("Rent a wok").assertExists()
+        // With the panel closed again, the thinking time runs out and the pitch starts.
+        later(31_000)
+        assertTrue(app.screen is Screen.Stage)
+    }
+
+    @Test
+    fun theBetaOnlyMovesToNewerBetas() = runDesktopComposeUiTest(width = 412, height = 892) {
+        val updater = object : Updater by FakeUpdater() {
+            override val version = "1.1-beta.3"
+            override val beta = true
+            override val file = "quick-pitch-beta.apk"
+        }
+        fun entry(tag: String, file: String) = """{"tag_name":"$tag","assets":[{"name":"$file","size":86000000,"browser_download_url":"https://example.com/$file"}]}"""
+        val app = app(Http { url, _, _ ->
+            if (url == OnlineTopics.URL) return@Http HttpReply(404, "")
+            assertTrue("/releases?" in url)
+            HttpReply(200, "[${entry("v1.0.9", "quick-pitch.apk")},${entry("v1.1-beta.10", "quick-pitch-beta.apk")},${entry("v1.1-beta.9", "quick-pitch-beta.apk")}]")
+        }, updater)
+        setContent { App(app) }
+        waitFor("Update to version 1.1-beta.10")
+        assertTrue(!Updates.isNewer("1.1-beta.3", "1.1-beta.3") && !Updates.isNewer("1.1-beta.2", "1.1-beta.10"))
+    }
+
+    @Test
     fun oneTapUpdates() = runDesktopComposeUiTest(width = 412, height = 892) {
         val updater = FakeUpdater()
         val app = app(release("1.0.10"), updater)

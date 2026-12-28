@@ -26,6 +26,57 @@ object VoskJson {
     private fun parse(source: String): JsonObject? = runCatching { json.parseToJsonElement(source).jsonObject }.getOrNull()
 }
 
+/** Joins the pieces a streaming recogniser gives, such as " vo", "ting" and ".", into whole words. */
+class PieceReader {
+    private var taken = 0
+    private val text = StringBuilder()
+    private var start = 0f
+    private var last = 0f
+
+    /** The word that is still being said. */
+    val partial: String get() = text.toString()
+
+    /**
+     * Reads the pieces that came since last time and returns the words they finish. Both lists hold the whole phrase,
+     * timed in seconds from [from].
+     */
+    fun read(pieces: List<String>, times: FloatArray, from: Float): List<Word> {
+        val words = mutableListOf<Word>()
+        for (i in taken until pieces.size) {
+            val at = maxOf(0f, from + times[i] - LAG_SEC)
+            val piece = pieces[i].replace('▁', ' ')
+            if (piece.startsWith(' ')) end(at)?.let { words += it }
+            val part = piece.trim()
+            if (part.any(Char::isLetterOrDigit)) {
+                if (text.none(Char::isLetterOrDigit)) start = at
+                last = at
+            }
+            text.append(part)
+        }
+        taken = pieces.size
+        return words
+    }
+
+    /** Ends the phrase and returns its last word, if there is one. */
+    fun endPhrase(): Word? {
+        taken = 0
+        return end(Float.MAX_VALUE)
+    }
+
+    private fun end(next: Float): Word? {
+        // Only the start of each piece is known, so the end is a guess that never runs into the next word.
+        val word = if (text.any(Char::isLetterOrDigit)) Word(text.toString(), start, minOf(last + PIECE_SEC, next)) else null
+        text.clear()
+        return word
+    }
+
+    private companion object {
+        /** The engine notices a piece about this long after it was said. */
+        const val LAG_SEC = .25f
+        const val PIECE_SEC = .24f
+    }
+}
+
 /** Cuts a stream of 16-bit samples into fixed loudness readings, whatever size the buffers arrive in. */
 class LevelMeter(sampleRate: Int, private val onLevel: (Int) -> Unit) {
     private val window = ShortArray(sampleRate / LEVELS_PER_SEC)

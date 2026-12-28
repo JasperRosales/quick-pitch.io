@@ -8,12 +8,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTimedValue
 import kotlinx.coroutines.runBlocking
 
 /** Runs the real speech model over a recorded clip, through the same code the apps use. */
-class VoskMicTest {
+class RecordingMicTest {
     private val folder = Files.createTempDirectory("quickpitch").toFile()
-    private val model = SpeechModel(File(folder, "model")) { File(System.getProperty("speechModel")).inputStream() }
+    private val engine = VoskEngine(SpeechModel(File(folder, "model")) { File(System.getProperty("speechModel")).inputStream() })
 
     @AfterTest
     fun clean() { folder.deleteRecursively() }
@@ -35,7 +38,7 @@ class VoskMicTest {
         val wav = javaClass.getResourceAsStream("/clip.wav")!!.readBytes()
         val samples = ShortArray((wav.size - 44) / 2) { i -> ((wav[44 + i * 2].toInt() and 0xff) or (wav[45 + i * 2].toInt() shl 8)).toShort() }
         val ended = CountDownLatch(1)
-        val mic = VoskMic(model, { File(folder, it) }) { Result.success(Clip(samples, ended)) }
+        val mic = RecordingMic(engine, { File(folder, it) }) { Result.success(Clip(samples, ended)) }
 
         assertNull(mic.start("audio/a.wav"))
         ended.await()
@@ -57,18 +60,46 @@ class VoskMicTest {
     fun keepsListeningWhenTheRecordingCannotBeWritten() = runBlocking {
         File(folder, "audio").writeText("a file where the folder should be")
         val ended = CountDownLatch(1)
-        val mic = VoskMic(model, { File(folder, it) }) { Result.success(Clip(ShortArray(16_000), ended)) }
+        val mic = RecordingMic(engine, { File(folder, it) }) { Result.success(Clip(ShortArray(16_000), ended)) }
         assertNull(mic.start("audio/a.wav"))
         ended.await()
         assertEquals(10, mic.stop().levels.size)
     }
 
     @Test
+    fun aSlowPhoneDoesNotHoldUpTheEnd() = runBlocking {
+        val slow = SpeechEngine {
+            {
+                object : Recogniser {
+                    private var at = 0f
+                    override val partial = ""
+                    override fun accept(samples: ShortArray): List<Word> {
+                        Thread.sleep(200)
+                        return listOf(Word("word", at++, at))
+                    }
+                    override fun finish() = listOf(Word("end", at, at))
+                    override fun close() = Unit
+                }
+            }
+        }
+        val ended = CountDownLatch(1)
+        val mic = RecordingMic(slow, { File(folder, it) }, patience = 300.milliseconds) { Result.success(Clip(ShortArray(160_000), ended)) }
+        assertNull(mic.start("audio/a.wav"))
+        ended.await()
+        val (heard, took) = measureTimedValue { mic.stop() }
+        // Working through all ten seconds would take twenty. What it got to is kept, and so is the whole recording.
+        assertTrue(took < 5.seconds, "$took")
+        assertTrue(heard.words.size in 2..20 && heard.words.last().text == "end", "${heard.words.size}")
+        assertEquals(100, heard.levels.size)
+        assertEquals(44L + 320_000, File(folder, "audio/a.wav").length())
+    }
+
+    @Test
     fun explainsWhyItCannotStart() = runBlocking {
-        fun mic(error: Exception) = VoskMic(model, { File(folder, it) }) { Result.failure(error) }
+        fun mic(error: Exception) = RecordingMic(engine, { File(folder, it) }) { Result.failure(error) }
         assertEquals(MicProblem.Denied, mic(SecurityException()).start(null))
         assertEquals(MicProblem.Missing, mic(IllegalStateException()).start(null))
-        val broken = VoskMic(SpeechModel(File(folder, "x")) { ByteArray(9).inputStream() }, { File(folder, it) }) { Result.success(Clip(ShortArray(0), CountDownLatch(1))) }
+        val broken = RecordingMic(VoskEngine(SpeechModel(File(folder, "x")) { ByteArray(9).inputStream() }), { File(folder, it) }) { Result.success(Clip(ShortArray(0), CountDownLatch(1))) }
         assertEquals(MicProblem.Model, broken.start(null))
     }
 }

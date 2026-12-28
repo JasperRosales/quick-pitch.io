@@ -8,9 +8,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import io.quickpitch.core.AudioPlayer
 import io.quickpitch.core.FileStore
 import io.quickpitch.core.PcmSource
+import io.quickpitch.core.RecordingMic
 import io.quickpitch.core.SAMPLE_RATE
 import io.quickpitch.core.SpeechModel
-import io.quickpitch.core.VoskMic
+import io.quickpitch.core.VoskEngine
 import io.quickpitch.core.jvmHttp
 import java.awt.FileDialog
 import java.awt.Frame
@@ -35,7 +36,7 @@ fun desktopPlatform(folder: File): Platform {
     }
     return Platform(
         store = store,
-        mic = VoskMic(model, store::file) { withContext(NonCancellable) { withContext(Dispatchers.IO) { runCatching { LineSource() } } } },
+        mic = RecordingMic(VoskEngine(model), store::file) { withContext(NonCancellable) { withContext(Dispatchers.IO) { runCatching { LineSource() } } } },
         player = ClipPlayer(store),
         http = jvmHttp,
         readClipboard = { withContext(Dispatchers.IO) { runCatching { Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String }.getOrNull() } },

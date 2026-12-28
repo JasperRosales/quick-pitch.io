@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Checks only the files that come straight from GitHub. The package repositories vouch for everything else. -->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>false</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="^(?!k2-fsa).*$" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="k2-fsa" name="sherpa-onnx-static-link-onnxruntime" version="2.0.4">
+         <artifact name="sherpa-onnx-static-link-onnxruntime-2.0.4.aar">
+            <sha256 value="0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087" origin="GitHub release v2.0.4"/>
+         </artifact>
+      </component>
+      <component group="k2-fsa.models" name="sherpa-onnx-streaming-zipformer-en-kroko" version="2025-08-06">
+         <artifact name="sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2">
+            <sha256 value="c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834" origin="GitHub release asr-models"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

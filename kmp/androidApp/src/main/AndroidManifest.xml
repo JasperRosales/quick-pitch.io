@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Only used when the speaker asks Gemini for an opinion. -->
+    <!-- For newer topics and versions, and for Gemini when the speaker asks for it. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -11,7 +11,7 @@
         android:name=".QuickPitchApplication"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
-        android:label="Quick Pitch"
+        android:label="${name}"
         android:supportsRtl="true"
         android:theme="@style/Theme.QuickPitch">
         <activity

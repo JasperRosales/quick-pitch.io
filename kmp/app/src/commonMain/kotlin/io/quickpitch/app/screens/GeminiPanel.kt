@@ -73,7 +73,7 @@ fun GeminiPanel(app: AppState, modifier: Modifier = Modifier) {
         else -> Step.Start
     }
     Panel(modifier) {
-        PanelTitle(Icons.Key, "Gemini coach")
+        PanelTitle(Icons.Key, "Gemini")
         AnimatedContent(step, transitionSpec = { fadeIn(tween(260, 120)) togetherWith fadeOut(tween(120)) }) { now ->
             Column {
                 Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -89,7 +89,7 @@ fun GeminiPanel(app: AppState, modifier: Modifier = Modifier) {
                         )
                         Text(
                             when (now) {
-                                Step.Start -> link.note ?: "Written feedback from Google's AI whenever you ask for it."
+                                Step.Start -> link.note ?: "Google's AI gives you written feedback and new topics, whenever you ask."
                                 Step.Waiting -> link.note ?: "Copy it on Google's page, then come back. I'll pick it up for you."
                                 Step.Checking -> "Asking Google if it works."
                                 Step.Connected -> "Your key ending in ${key.takeLast(4)} is saved on this device, without encryption."

@@ -35,7 +35,8 @@ private class ApkUpdater(private val context: Context) : Updater {
     }
 
     override val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
-    override val file = "quick-pitch.apk"
+    override val beta = context.packageName.endsWith(".beta")
+    override val file = if (beta) "quick-pitch-beta.apk" else "quick-pitch.apk"
 
     /** Without the release key, every build gets a different one, and Android won't put one over another. */
     override val installs by lazy {

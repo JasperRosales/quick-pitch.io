@@ -145,7 +145,8 @@ private fun Stage(app: AppState, run: PitchRun) {
         value = run.elapsed()
         while (run.phase == Phase.Live) withFrameNanos { value = run.elapsed() }
     }
-    val heard = run.heard.collectAsState()
+    val raw = run.heard.collectAsState()
+    val heard = remember(run) { derivedStateOf { run.ear.hear(raw.value) } }
     val focus = remember { FocusRequester() }
 
     KeepAwake()
