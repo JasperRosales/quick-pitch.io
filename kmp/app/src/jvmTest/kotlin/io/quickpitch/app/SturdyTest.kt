@@ -5,6 +5,7 @@ package io.quickpitch.app
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -46,6 +47,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,8 +87,8 @@ class SturdyTest {
     @AfterTest
     fun clean() { folder.deleteRecursively() }
 
-    private fun app(http: Http = Http { _, _, _ -> throw IOException() }, updater: Updater? = null) =
-        AppState(Platform(store, Deaf, Mute, http, { null }, updater) { "26 Dec 2026" }, scope, splash = false)
+    private fun app(http: Http = Http { _, _, _ -> throw IOException() }, updater: Updater? = null, patience: Duration = 5.minutes) =
+        AppState(Platform(store, Deaf, Mute, http, { null }, updater) { "26 Dec 2026" }, scope, splash = false, patience = patience)
 
     private fun ComposeUiTest.waitFor(text: String) = waitUntil("\"$text\" on screen", 8000) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
@@ -154,6 +158,49 @@ class SturdyTest {
             assertEquals(PitchRun.Phase.Live, run.phase)
             app.back()
         }
+    }
+
+    @Test
+    fun theScreenStaysOnForAPitch() = runDesktopComposeUiTest(width = 412, height = 892) {
+        val app = app(patience = 5.seconds)
+        setContent { App(app) }
+        waitFor("Quick pitch")
+        assertFalse(app.awake)
+        mainClock.autoAdvance = false
+        fun wait(seconds: Int) = mainClock.advanceTimeBy(seconds * 1000L)
+
+        // While you get ready, for as long as you're still there.
+        app.open(Screen.Setup("business"))
+        wait(4)
+        assertTrue(app.awake)
+        onRoot().performTouchInput { click(Offset(206f, 60f)) }
+        wait(4)
+        assertTrue(app.awake)
+        wait(2)
+        assertFalse(app.awake)
+
+        // On stage, however long it takes, and also after starting over.
+        app.perform(plan, replacing = true)
+        wait(1)
+        assertTrue(app.awake)
+        assertIs<Screen.Stage>(app.screen).run.restart()
+        wait(12)
+        assertTrue(app.awake)
+
+        // The feedback stays readable without a touch, and a long recording plays to its end.
+        runBlocking { app.library.save(session("done")) }
+        assertIs<Screen.Stage>(app.screen).run.abandon()
+        app.replace(Screen.Review("done", fresh = true))
+        wait(4)
+        assertTrue(app.awake)
+        app.listening = true
+        wait(6)
+        assertTrue(app.awake)
+        app.listening = false
+        assertFalse(app.awake)
+        app.home()
+        wait(1)
+        assertFalse(app.awake)
     }
 
     @Test

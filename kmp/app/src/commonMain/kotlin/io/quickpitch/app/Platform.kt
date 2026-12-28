@@ -47,9 +47,9 @@ class PickedFile(val name: String, val bytes: ByteArray)
 @Composable
 expect fun rememberFilePicker(extensions: List<String>, onPicked: (Result<PickedFile>) -> Unit): () -> Unit
 
-/** Stops the screen from sleeping while this is on screen. */
+/** Stops the screen from sleeping while [on]. Only [App] calls this, because a second caller would switch it off for the first. */
 @Composable
-expect fun KeepAwake()
+expect fun KeepAwake(on: Boolean)
 
 /** The system back gesture or button, where there is one. */
 @Composable

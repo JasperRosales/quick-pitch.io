@@ -143,9 +143,9 @@ actual fun rememberFilePicker(extensions: List<String>, onPicked: (Result<Picked
 }
 
 @Composable
-actual fun KeepAwake() {
-    DisposableEffect(Unit) {
-        UIApplication.sharedApplication.idleTimerDisabled = true
+actual fun KeepAwake(on: Boolean) {
+    DisposableEffect(on) {
+        UIApplication.sharedApplication.idleTimerDisabled = on
         onDispose { UIApplication.sharedApplication.idleTimerDisabled = false }
     }
 }

@@ -92,7 +92,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.quickpitch.app.AppState
-import io.quickpitch.app.KeepAwake
 import io.quickpitch.app.PitchRun
 import io.quickpitch.app.PitchRun.Phase
 import io.quickpitch.app.sharedPoster
@@ -148,7 +147,6 @@ private fun Stage(app: AppState, run: PitchRun) {
     val heard = remember(run) { derivedStateOf { run.ear.hear(raw.value) } }
     val focus = remember { FocusRequester() }
 
-    KeepAwake()
     LaunchedEffect(run) {
         run.begin()
         focus.requestFocus()

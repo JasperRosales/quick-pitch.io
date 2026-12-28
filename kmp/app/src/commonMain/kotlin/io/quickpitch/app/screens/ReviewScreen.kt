@@ -351,6 +351,10 @@ private fun rememberPlayback(app: AppState, session: Session): Playback {
     val playback = remember(session.id) { Playback(player) }
     LaunchedEffect(playback) { if (session.hasAudio) playback.loaded = player.load(Library.audioKey(session.id)) }
     DisposableEffect(playback) { onDispose { player.release() } }
+    DisposableEffect(playback.playing) {
+        app.listening = playback.playing
+        onDispose { app.listening = false }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playback.pause() }
     LaunchedEffect(playback, playback.playing) { while (playback.playing) withFrameNanos { playback.follow() } }
     return playback

@@ -39,6 +39,8 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.IntState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
@@ -48,6 +50,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -121,7 +124,9 @@ fun App(app: AppState) {
     QuickPitchTheme(settings.theme) {
         val paper = paperColor()
         val keyboard = LocalKeyboardInUse.current
-        Box(Modifier.fillMaxSize().watchKeyboard(keyboard).drawBehind { drawRect(paper) }) {
+        val touches = remember { mutableIntStateOf(0) }
+        StayAwake(app, touches)
+        Box(Modifier.fillMaxSize().watchKeyboard(keyboard).onTouch { touches.intValue++ }.drawBehind { drawRect(paper) }) {
             if (app.ready || app.screen == Screen.Splash) SharedTransitionLayout {
                 val keeper = rememberSaveableStateHolder()
                 AnimatedContent(
@@ -158,7 +163,23 @@ fun App(app: AppState) {
     }
 }
 
+/** On its own, so that a touch doesn't draw the whole app again. */
+@Composable
+private fun StayAwake(app: AppState, touches: IntState) {
+    LaunchedEffect(app.screen, touches.intValue) {
+        app.idle = false
+        delay(app.patience)
+        app.idle = true
+    }
+    KeepAwake(app.awake)
+}
+
 private const val DOUBLE_TAP_MS = 250L
+
+/** Hears about every touch and leaves it for whatever is underneath. */
+private fun Modifier.onTouch(action: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) if (awaitPointerEvent(PointerEventPass.Initial).type == PointerEventType.Press) action() }
+}
 
 /** While one screen gives way to another, the second half of a double tap could land on either. */
 private fun Modifier.ignoreTouch(): Modifier = pointerInput(Unit) {

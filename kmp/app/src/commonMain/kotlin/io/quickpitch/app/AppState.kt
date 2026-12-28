@@ -19,6 +19,8 @@ import io.quickpitch.core.imports.BadFileException
 import io.quickpitch.core.imports.Importer
 import kotlin.random.Random
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,7 +56,14 @@ sealed interface Screen {
 private const val OPENING_MS = 800L
 
 /** App-wide state. It outlives any one screen or window, so rotating a phone never loses a pitch. */
-class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolean = true, val clock: TimeSource = TimeSource.Monotonic) {
+class AppState(
+    val platform: Platform,
+    val scope: CoroutineScope,
+    splash: Boolean = true,
+    val clock: TimeSource = TimeSource.Monotonic,
+    /** How long nobody has to touch the app before it counts as [idle]. */
+    val patience: Duration = 5.minutes,
+) {
     val library = Library(platform.store)
     val topics = TopicBag()
     private val onlineTopics = OnlineTopics(platform.http, platform.store, topics)
@@ -83,6 +92,22 @@ class AppState(val platform: Platform, val scope: CoroutineScope, splash: Boolea
     /** Gemini is writing topics. */
     var inventing by mutableStateOf(false)
         private set
+
+    /** A recording is playing. */
+    var listening by mutableStateOf(false)
+
+    /** Nobody has touched the app for a while. */
+    var idle by mutableStateOf(false)
+
+    /**
+     * Whether the screen has to stay on. A pitch keeps it on however long it takes, because a phone that goes to
+     * sleep cuts off the microphone. Around a pitch, while you think or read, it may sleep once you've walked away.
+     */
+    val awake: Boolean get() = when (screen) {
+        is Screen.Stage -> true
+        is Screen.Quick, is Screen.Setup, is Screen.Review -> listening || !idle
+        else -> false
+    }
 
     init {
         scope.launch {

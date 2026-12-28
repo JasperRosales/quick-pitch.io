@@ -110,7 +110,7 @@ actual fun rememberFilePicker(extensions: List<String>, onPicked: (Result<Picked
 }
 
 @Composable
-actual fun KeepAwake() = Unit
+actual fun KeepAwake(on: Boolean) = Unit
 
 /** Escape is handled by the window. */
 @Composable

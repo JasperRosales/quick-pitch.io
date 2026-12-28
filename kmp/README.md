@@ -9,7 +9,7 @@ Practice pitching out loud and get feedback on every take. One codebase for Andr
 - **Topics to order.** With Gemini connected, it writes ten new topics for the mode you're in, about any subject you name.
 - **Seven modes.** Business, Debate, Elevator, Sales, Academic, Interview and Story. Each has its own topics, time limits, structure, scoring weights and follow-up questions.
 - **Your own material.** Import PowerPoint, Word, PDF, text or Markdown, or write a script in the app. Scripts become a teleprompter that follows your voice. Slides show your speaker notes and record how long you spent on each.
-- **On stage.** Countdown timer split into the parts of the pitch, pause and resume, live pace and slip count.
+- **On stage.** Countdown timer split into the parts of the pitch, pause and resume, live pace and slip count. The screen stays on for the whole pitch, and while you get ready or read your feedback, until you've been away for five minutes. (On a computer, its own sleep settings apply.)
 - **Feedback every time.** Pace, clarity, structure, persuasion, delivery and timing, plus one thing to fix and a drill for it. Every "uhh", filler, restart and long silence is listed with its time, so you can tap it and hear it.
 - **History.** Every pitch, score and recording, with your trend over time.
 

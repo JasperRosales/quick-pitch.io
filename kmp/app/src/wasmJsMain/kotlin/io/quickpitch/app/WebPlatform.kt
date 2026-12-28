@@ -97,9 +97,9 @@ actual fun rememberFilePicker(extensions: List<String>, onPicked: (Result<Picked
 }
 
 @Composable
-actual fun KeepAwake() {
-    DisposableEffect(Unit) {
-        keepAwake(true)
+actual fun KeepAwake(on: Boolean) {
+    DisposableEffect(on) {
+        if (on) keepAwake(true)
         onDispose { keepAwake(false) }
     }
 }
