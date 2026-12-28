@@ -13,6 +13,7 @@ import io.quickpitch.core.MicProblem
 import io.quickpitch.core.Modes
 import io.quickpitch.core.Session
 import io.quickpitch.core.Take
+import io.quickpitch.core.settled
 import kotlin.time.DurationUnit
 import kotlin.time.TimeMark
 import kotlinx.coroutines.Dispatchers
@@ -110,7 +111,7 @@ class PitchRun(private val app: AppState, val plan: Plan) {
         banked = seconds
         phase = Phase.Saving
         job = app.scope.launch {
-            val heard = ear.hear(app.platform.mic.stop())
+            val heard = ear.hear(app.platform.mic.stop().settled())
             val recorded = problem == null && app.library.settings.value.keepAudio
             if (seconds < MIN_SECONDS) {
                 if (recorded) app.forget(Library.audioKey(id))
@@ -118,7 +119,7 @@ class PitchRun(private val app: AppState, val plan: Plan) {
                 app.notice = "That was under $MIN_SECONDS seconds, so it wasn't saved."
                 return@launch
             }
-            val take = Take(plan.modeId, plan.topic, plan.stance, plan.seconds, seconds, heard.words, heard.levels, marks.toList(), pauses)
+            val take = Take(plan.modeId, plan.topic, plan.stance, plan.seconds, seconds, heard.words, heard.levels, marks.toList(), pauses, heard.sounds, heard.melody)
             val feedback = withContext(Dispatchers.Default) { FeedbackEngine.review(take, plan.material) }
             val session = Session(id, AppState.now(), plan.quick, take, feedback, plan.material?.id, plan.material?.title, recorded && heard.levels.isNotEmpty())
             app.library.settings.value.let { if (it.lastMode != plan.modeId) app.update { s -> s.copy(lastMode = plan.modeId) } }

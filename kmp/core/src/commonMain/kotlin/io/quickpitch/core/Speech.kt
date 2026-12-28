@@ -24,7 +24,10 @@ internal val stopWords: Set<String> = (
         "get got go going goes went come one two three like know think say said make made want need let let's well okay um uh ah er hmm"
     ).split(' ').toSet()
 
-private val singleFillers = setOf("um", "uh", "uhm", "umm", "er", "erm", "ah", "hmm", "mm", "basically", "literally", "actually", "obviously")
+/** Sounds the recogniser does write down now and then. */
+internal val spokenSounds = setOf("um", "uh", "uhm", "umm", "er", "erm", "ah", "hmm", "mm")
+/** Each of these is fine once. Coming back to it is the habit. */
+private val crutches = setOf("basically", "literally", "actually", "obviously")
 private val phraseFillers = listOf("you know", "i mean", "sort of", "kind of", "or something", "and stuff", "you see", "so yeah")
 private val hedgePhrases = listOf(
     "i think", "i guess", "i feel like", "maybe", "perhaps", "probably", "hopefully", "i'm not sure", "i am not sure",
@@ -39,15 +42,16 @@ private val realLikeBefore = setOf(
 )
 private val articles = setOf("a", "an", "the", "this", "that", "these", "those", "my", "your", "our")
 
-class Fillers(val counts: Map<String, Int>, val indices: List<Int>)
+class Filler(val name: String, val at: IntRange)
+
+class Fillers(val found: List<Filler>) {
+    /** Most common first. */
+    val counts: Map<String, Int> = found.groupingBy { it.name }.eachCount().entries.sortedByDescending { it.value }.associate { it.key to it.value }
+}
 
 fun findFillers(words: List<String>): Fillers {
-    val counts = linkedMapOf<String, Int>()
-    val indices = mutableSetOf<Int>()
-    fun add(name: String, at: IntRange) {
-        counts[name] = (counts[name] ?: 0) + 1
-        indices += at
-    }
+    val found = mutableListOf<Filler>()
+    fun add(name: String, at: IntRange) { found += Filler(name, at) }
     for (phrase in phraseFillers) {
         val parts = phrase.split(' ')
         for (i in findPhrase(words, parts)) {
@@ -59,10 +63,10 @@ fun findFillers(words: List<String>): Fillers {
         }
     }
     words.forEachIndexed { i, word ->
-        if (word in singleFillers) add(word, i..i)
+        if (word in spokenSounds || word in crutches && words.count { it == word } > 1) add(word, i..i)
         if (word == "like" && i > 0 && words[i - 1] !in realLikeBefore && words.getOrNull(i + 1) !in articles) add("like", i..i)
     }
-    return Fillers(counts.entries.sortedByDescending { it.value }.associate { it.key to it.value }, indices.sorted())
+    return Fillers(found.sortedBy { it.at.first })
 }
 
 fun countHedges(words: List<String>): Int = hedgePhrases.sumOf { findPhrase(words, it.split(' ')).size }
@@ -72,9 +76,15 @@ private val numberWords = (
         "thirty forty fifty sixty seventy eighty ninety hundred thousand million billion percent half quarter dozen double triple"
     ).split(' ').toSet()
 private val evidencePhrases = listOf(
-    "for example", "for instance", "according to", "research", "study", "studies", "survey", "data", "evidence", "we tested", "i tested",
-    "tested", "results", "statistics", "proven", "interviewed",
+    "for example", "for instance", "according to", "research shows", "research says", "research found", "research suggests", "our research", "my research",
+    "a study", "one study", "the study", "this study", "our study", "my study", "recent study", "studies", "survey", "surveyed", "the data", "our data",
+    "data shows", "evidence", "tested", "the results", "our results", "statistics", "proven", "interviewed",
 )
+
+/** "Three reasons" is a list, not a fact. */
+private val listed = "reasons things points parts ways steps questions ideas topics words sides options factors sections".split(' ').toSet()
+
+internal fun isNumber(word: String) = word in numberWords || word.any(Char::isDigit)
 
 /** Numbers and proof phrases. A run of number words ("two hundred thousand") is one piece of evidence. */
 fun countEvidence(words: List<String>): Int {
@@ -82,11 +92,11 @@ fun countEvidence(words: List<String>): Int {
     var i = 0
     while (i < words.size) {
         var end = i
-        while (end < words.size && (words[end] in numberWords || words[end].any(Char::isDigit) || (words[end] == "and" && end > i))) end++
+        while (end < words.size && (isNumber(words[end]) || (words[end] == "and" && end > i))) end++
         while (end > i && words[end - 1] == "and") end--
         val run = words.subList(i, end)
         // A lone "one" is almost always a pronoun, not a figure.
-        if (run.isNotEmpty() && run != listOf("one")) count++
+        if (run.isNotEmpty() && run != listOf("one") && words.getOrNull(end) !in listed && words.getOrNull(i - 1) != "number") count++
         i = maxOf(end, i + 1)
     }
     return count
@@ -146,15 +156,15 @@ fun vocalVariety(levels: List<Int>, words: List<Word>): Int? {
     return ((deviation - 1.7) / (6.5 - 1.7) * 100).toInt().coerceIn(0, 100)
 }
 
-/** Loudness of 16-bit samples on a 0..100 scale covering -60..0 dBFS. */
-fun loudness(samples: ShortArray, from: Int = 0, to: Int = samples.size): Int {
-    if (to <= from) return 0
+/** The average strength of 16-bit samples, from 0 to 1. */
+internal fun volume(samples: ShortArray): Float {
     var sum = 0.0
-    for (i in from until to) sum += samples[i].toDouble() * samples[i]
-    val rms = sqrt(sum / (to - from)) / 32768.0
-    if (rms <= 0.001) return 0
-    return ((20 * log10(rms) + 60) / 60 * 100).toInt().coerceIn(0, 100)
+    for (sample in samples) sum += sample.toDouble() * sample
+    return (sqrt(sum / samples.size) / 32768.0).toFloat()
 }
+
+/** A [volume] on a 0..100 scale covering -60..0 dBFS. */
+internal fun loudness(volume: Float): Int = if (volume <= .001f) 0 else ((20 * log10(volume) + 60) / 60 * 100).toInt().coerceIn(0, 100)
 
 /** Words a minute over the last few seconds of speech, or null until there is enough to go on. */
 fun recentPace(words: List<Word>, window: Float = 15f): Int? {

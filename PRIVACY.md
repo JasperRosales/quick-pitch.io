@@ -20,7 +20,7 @@ These are left out of your phone's system backup, so they aren't copied to your 
 Nothing about you or your pitches is sent unless you use Gemini, which is optional.
 
 - When you connect a Gemini key, the app sends that key to Google to check that it works.
-- When you tap **Ask Gemini for a second opinion**, the app sends Google the transcript of that pitch, its topic and mode, the side you argued in a debate, and your timing, pace and filler word count. Your recording is never sent.
+- When you tap **Ask Gemini for a second opinion**, the app sends Google the transcript of that pitch, its topic and mode, the side you argued in a debate, and your timing, pace, and how many filler words and restarts were counted. Your recording is never sent.
 - When you ask Gemini to write topics, the app sends Google the kind of pitch, the subject you typed, if any, and a few of the app's own topics as examples. Nothing from your pitches is sent.
 
 This goes straight from your device to Google over an encrypted connection, using your own key. Google handles it under the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [Google's privacy policy](https://policies.google.com/privacy). With a free key, Google may use what you send to improve its products, and people may review it, so don't include anything confidential.

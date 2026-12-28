@@ -8,18 +8,29 @@ object FeedbackEngine {
     /** Below this, a score would say more about the microphone than the speaker. */
     const val MIN_WORDS = 20
 
+    /** Goes up when the same pitch would get a clearly different score. Since 2, "uhh"s and restarts count. */
+    const val RULES = 2
+
+    /** With more guessed words than this, a score would be a guess too. */
+    private const val MOST_UNSURE = .35f
+
     fun review(take: Take, material: Material? = null): Feedback {
         val mode = Modes.byId(take.modeId)
+        // Credit goes to everything that was heard. Blame needs words the engine was sure of.
         val words = take.words.map { normalize(it.text) }
-        val metrics = measure(take, mode, words, material)
-        val enough = words.size >= MIN_WORDS
+        val stumbles = Stumbles(take.words, take.sounds)
+        val some = words.size >= MIN_WORDS
+        val enough = some && take.words.count { it.unsure } <= words.size * MOST_UNSURE
+        // Without words, a noisy room looks like speech with long gaps. So no clear words, no slips.
+        val metrics = measure(take, mode, words, stumbles, material).let { if (enough) it else it.copy(slips = emptyList()) }
+        val why = if (some) "Too many words were unclear." else NOT_ENOUGH
 
         val scores = listOf(
-            if (enough) pace(metrics) else unheard(ScoreNames.PACE),
-            if (enough) clarity(metrics, words) else unheard(ScoreNames.CLARITY),
-            if (enough) structure(metrics, mode) else unheard(ScoreNames.STRUCTURE),
-            if (enough) persuasion(metrics, words) else unheard(ScoreNames.PERSUASION),
-            delivery(take, metrics),
+            if (enough) pace(metrics) else unheard(ScoreNames.PACE, why),
+            if (enough) clarity(metrics, stumbles.sure, take) else unheard(ScoreNames.CLARITY, why),
+            if (enough) structure(metrics, mode) else unheard(ScoreNames.STRUCTURE, why),
+            if (enough) persuasion(metrics, words, stumbles, mode) else unheard(ScoreNames.PERSUASION, why),
+            if (enough) delivery(take, metrics) else unheard(ScoreNames.DELIVERY, why),
             timing(take, metrics),
             // Rounding must not call something perfect and give advice on it at once.
         ).map { if (it.value == 10 && it.tip.isNotEmpty()) it.copy(value = 9) else it }
@@ -28,40 +39,53 @@ object FeedbackEngine {
             val total = measured.sumOf { mode.weights.getValue(it.name) }
             val average = (measured.sumOf { mode.weights.getValue(it.name) * it.value!! } * 10.0 / total).roundToInt()
             // A brilliant 20 seconds is not a two-minute pitch, so missing the clock by a lot caps the score.
-            average.coerceAtMost(50 + 5 * scores.last().value!!)
+            // And listeners remember what went wrong, so one very weak part keeps a pitch from being called strong.
+            val worst = measured.filter { it.name != ScoreNames.PACE && it.name != ScoreNames.TIMING }.minOf { it.value!! }
+            minOf(average, 50 + 5 * scores.last().value!!, 55 + 5 * worst)
         }
+        // Someone who talked for half a minute said more than this, so the trouble is on the way in.
+        val unheard = !enough && take.levels.isNotEmpty() && (some || words.isEmpty() || take.elapsedSec >= 30)
         val weakest = measured.filter { it.tip.isNotEmpty() }.maxByOrNull { mode.weights.getValue(it.name) * (10 - it.value!!) }
         return Feedback(
             overall = overall,
             headline = headline(overall, take),
             scores = scores,
             strengths = measured.filter { it.value!! >= 8 && it.tip.isEmpty() }.sortedByDescending { it.value!! * mode.weights.getValue(it.name) }.take(2).map { it.finding },
-            focus = weakest?.tip ?: "Nothing stands out. Try it again with a shorter clock.",
-            drill = (if (weakest?.name == ScoreNames.TIMING && take.elapsedSec < take.targetSec) SHORT_DRILL else drills[weakest?.name])
-                ?: "Cut the clock by a third and pitch the same idea again.",
+            focus = if (unheard) MIC_TIP else weakest?.tip ?: "Nothing stands out. Try it again with a shorter clock.",
+            drill = when {
+                unheard -> MIC_DRILL
+                weakest?.name == ScoreNames.TIMING && take.elapsedSec < take.targetSec -> SHORT_DRILL
+                weakest?.name == ScoreNames.CLARITY && metrics.repeats > metrics.fillerTotal -> REPEAT_DRILL
+                else -> drills[weakest?.name] ?: "Cut the clock by a third and pitch the same idea again."
+            },
             questions = mode.questions.shuffled(Random(take.topic.hashCode() * 31 + take.elapsedSec.toInt())).take(3),
             metrics = metrics,
+            rules = RULES,
         )
     }
 
-    private fun measure(take: Take, mode: Mode, words: List<String>, material: Material?): Metrics {
-        val silences = findSilences(take.levels, take.words)
-        val dead = silences.filter { it.length >= DEAD_AIR }
-        val fillers = findFillers(words)
+    private fun measure(take: Take, mode: Mode, words: List<String>, stumbles: Stumbles, material: Material?): Metrics {
+        val pauses = judgePauses(take.levels, take.words, stumbles)
         val (hit, missed) = mode.sections.partition { covers(words, mode, it) }
         val coverage = material?.let { segmentCoverage(words, it) }.orEmpty()
         return Metrics(
             words = words.size,
-            wpm = wordsPerMinute(take.words, dead),
+            wpm = wordsPerMinute(take.words, pauses.gaps),
             pace = paceWindows(take.words),
-            fillers = fillers.counts,
-            fillerIndices = fillers.indices,
-            hedges = countHedges(words),
+            fillers = stumbles.fillers,
+            fillerIndices = stumbles.indices,
+            slips = (stumbles.slips + pauses.slips).sortedBy { it.start },
+            repeats = stumbles.slips.count { it.kind == SlipKind.Repeat },
+            unsure = take.words.count { it.unsure },
+            hedges = countHedges(stumbles.sure),
             evidence = countEvidence(words),
-            beats = silences.size - dead.size,
-            deadAir = dead.size,
-            longestPause = silences.maxOfOrNull { it.length } ?: 0f,
+            beats = pauses.planned,
+            hesitations = pauses.hesitations,
+            pauses = pauses.all,
+            deadAir = pauses.gaps.size,
+            longestPause = pauses.longest,
             vocalVariety = vocalVariety(take.levels, take.words),
+            melody = take.melody,
             sectionsHit = hit.map { it.name },
             sectionsMissed = missed.map { it.name },
             scriptCoverage = coverage.filterNotNull().takeIf { it.isNotEmpty() && words.size >= MIN_WORDS }?.let { c ->
@@ -101,7 +125,9 @@ object FeedbackEngine {
             mode.sections.last() -> (words.size * .6f).toInt()..words.size
             else -> 0..words.size
         }
-        return section.cues.any { cue -> findPhrase(words, tokens(cue)).any { it in range } }
+        // One "because" doesn't make an argument, so everyday phrases only count together.
+        val found = section.cues.associateWith { cue -> findPhrase(words, tokens(cue)).count { it in range } }.filterValues { it > 0 }
+        return found.keys.any { it !in everyday } || found.values.sum() >= 2
     }
 
     private class Said(val said: Int, val total: Int)
@@ -127,7 +153,7 @@ object FeedbackEngine {
         return seconds.toList()
     }
 
-    private fun unheard(name: String) = Score(name, null, "Not enough speech to measure.")
+    private fun unheard(name: String, why: String = NOT_ENOUGH) = Score(name, null, why)
 
     private fun pace(m: Metrics): Score {
         val value = curve(m.wpm.toFloat(), 60f to 2f, 90f to 5f, 125f to 10f, 165f to 10f, 190f to 6f, 220f to 2f)
@@ -140,27 +166,43 @@ object FeedbackEngine {
         }
     }
 
-    private fun clarity(m: Metrics, words: List<String>): Score {
-        val fillerRate = m.fillerTotal * 100f / words.size
-        val hedgeRate = m.hedges * 100f / words.size
-        val repeated = words.filter { it.length > 3 && it !in stopWords }.groupingBy { it }.eachCount().maxByOrNull { it.value }
-            ?.takeIf { it.value >= 6 && it.value * 100f / words.size > 6f }
-        var value = curve(fillerRate, 0f to 10f, 1f to 10f, 3f to 8f, 6f to 5f, 10f to 2f)
+    /** How cleanly it was said. Judged by the minute, the way speaking clubs count it. */
+    private fun clarity(m: Metrics, sure: List<String>, take: Take): Score {
+        val sounds = m.fillers.filterKeys { it in spokenSounds || it == SOUND_NAME }
+        val soundTotal = sounds.values.sum()
+        val wordTotal = m.fillerTotal - soundTotal
+        val total = m.fillerTotal + m.repeats
+        val rate = total / (m.words.toFloat() / m.wpm.coerceAtLeast(1)).coerceAtLeast(.5f)
+        val hedgeRate = m.hedges * 100f / sure.size
+        // The topic has to come up again and again.
+        val subject = tokens("${take.topic} ${take.stance.orEmpty()}").mapTo(mutableSetOf(), ::stem)
+        val overused = sure.filter { it.length > 3 && it !in stopWords && stem(it) !in subject }.groupingBy { it }.eachCount().maxByOrNull { it.value }
+            ?.takeIf { it.value >= 6 && it.value * 100f / sure.size > 4f }
+        var value = curve(rate, 0f to 10f, 1f to 10f, 3f to 8f, 5f to 7f, 8f to 5f, 12f to 3f, 18f to 1f)
         if (hedgeRate > 1.5f) value -= 1
         if (hedgeRate > 3f) value -= 1
-        if (repeated != null) value -= 1
+        if (overused != null) value -= 1
         value = value.coerceAtLeast(1)
-        val top = m.fillers.entries.firstOrNull()
+        val topSound = sounds.keys.firstOrNull() ?: SOUND_NAME
+        val topWord = m.fillers.keys.firstOrNull { it !in sounds }
+        val parts = listOfNotNull(
+            count(soundTotal, "\"$topSound\" sound").takeIf { soundTotal > 0 },
+            count(m.repeats, "restart").takeIf { m.repeats > 0 },
+            (count(wordTotal, "filler word") + if (wordTotal > 1) ", mostly \"$topWord\"" else " (\"$topWord\")").takeIf { wordTotal > 0 },
+        ).let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString() + " and " + it.last() }
         return when {
-            fillerRate > 2f && top != null -> Score(
-                ScoreNames.CLARITY, value,
-                "${m.fillerTotal} filler words, mostly \"${top.key}\".",
-                "When you feel \"${top.key}\" coming, close your mouth and pause. Silence sounds confident.",
+            rate > 2.5f && total > 1 -> Score(
+                ScoreNames.CLARITY, value, "$parts. That's about ${rate.roundToInt()} slips a minute.",
+                when {
+                    soundTotal >= maxOf(m.repeats, wordTotal) -> "When you feel \"$topSound\" coming, close your mouth and breathe in. The silence sounds confident. Aim for one or two slips a minute."
+                    m.repeats >= wordTotal -> "You started over, as in \"${m.slips.first { it.kind == SlipKind.Repeat }.text}\". Pause until you have the whole sentence, then say it once."
+                    else -> "When you feel \"$topWord\" coming, close your mouth and pause. The sentence is stronger without it."
+                },
             )
             hedgeRate > 1.5f -> Score(ScoreNames.CLARITY, value, "${count(m.hedges, "hedge")} like \"I think\" or \"maybe\".", "Drop the hedges. Say \"this works\", not \"I think this could work\".")
-            repeated != null -> Score(ScoreNames.CLARITY, value, "You said \"${repeated.key}\" ${repeated.value} times.", "Swap some uses of \"${repeated.key}\" for something more specific.")
-            m.fillerTotal == 0 -> Score(ScoreNames.CLARITY, value, "No filler words caught.")
-            else -> Score(ScoreNames.CLARITY, value, "Only ${count(m.fillerTotal, "filler word")}.")
+            overused != null -> Score(ScoreNames.CLARITY, value, "You said \"${overused.key}\" ${overused.value} times.", "Swap some uses of \"${overused.key}\" for something more specific.")
+            total == 0 -> Score(ScoreNames.CLARITY, value, "No filler words or restarts caught.")
+            else -> Score(ScoreNames.CLARITY, value, "Only $parts.")
         }
     }
 
@@ -173,52 +215,78 @@ object FeedbackEngine {
             missing.isNotEmpty() -> {
                 // The ending is what people remember, so ask for it before anything else.
                 val next = missing.firstOrNull { it == mode.sections.last() } ?: missing.first()
-                Score(ScoreNames.STRUCTURE, value, "Heard ${m.sectionsHit.size} of $total parts. Not clear: ${missing.joinToString { it.name.lowercase() }}.", "Make the ${next.name.lowercase()} unmistakable. ${next.prompt}")
+                Score(ScoreNames.STRUCTURE, value, "${m.sectionsHit.size} of $total parts were easy to spot. Not caught: ${missing.joinToString { it.name.lowercase() }}.", "Make the ${next.name.lowercase()} unmistakable, even if you did touch on it. ${next.prompt}")
             }
             m.skippedSegments.isNotEmpty() -> Score(ScoreNames.STRUCTURE, value, "All $total parts came through, but some material was skipped.", "You barely touched part ${m.skippedSegments.first() + 1} of your material. Say it or cut it.")
             else -> Score(ScoreNames.STRUCTURE, value, "All $total parts came through.")
         }
     }
 
-    private fun persuasion(m: Metrics, words: List<String>): Score {
+    private fun persuasion(m: Metrics, words: List<String>, stumbles: Stumbles, mode: Mode): Score {
+        val personal = mode.id == "story" || mode.id == "interview"
         val minutes = (words.size / 145f).coerceAtLeast(.5f)
         val reasons = listOf("because", "so that", "which means", "that's why", "that is why", "therefore").sumOf { findPhrase(words, tokens(it)).size }
-        val audience = words.count { it in setOf("you", "your", "you're", "you'll", "yours", "imagine", "let's") }
-        val weakOpening = weakOpenings.any { opening -> findPhrase(words.take(12), tokens(opening)).isNotEmpty() }
+        // "You know" isn't talking to anyone.
+        val audience = words.indices.count { words[it] in listener && it !in stumbles.indices }
+        // Saying who you are is polite in an interview, and expected of a researcher.
+        val weakOpening = !personal && mode.id != "academic" && weakOpenings.any { opening -> findPhrase(stumbles.sure.take(12), tokens(opening)).isNotEmpty() }
         val points = 3f +
-            3.5f * (m.evidence / (1.5f * minutes)).coerceAtMost(1f) +
+            3.5f * (m.evidence / ((if (personal) .75f else 1.5f) * minutes)).coerceAtMost(1f) +
             2f * (reasons / minutes).coerceAtMost(1f) +
             1.5f * (audience / (3f * minutes)).coerceAtMost(1f) -
             (if (weakOpening) 1f else 0f)
         val value = points.roundToInt().coerceIn(1, 10)
+        val proof = "${count(m.evidence, "number or example", "numbers or examples")} backed it up."
         return when {
-            m.evidence == 0 -> Score(ScoreNames.PERSUASION, value, "No numbers or examples came through.", "Add one number and one real example. Specifics are what people repeat afterwards.")
-            weakOpening -> Score(ScoreNames.PERSUASION, value, "The opening introduced you, not the idea.", "Cut the greeting. Start with the moment, the number or the question.")
-            reasons == 0 -> Score(ScoreNames.PERSUASION, value, "${count(m.evidence, "specific")}, but the why was missing.", "Link each claim to a reason. Use the word \"because\" at least twice.")
+            m.evidence == 0 && personal -> Score(ScoreNames.PERSUASION, value, "No number, date or example was caught.", "Add one detail people can picture: how long, how many, or what someone said.")
+            m.evidence == 0 -> Score(ScoreNames.PERSUASION, value, "No numbers or examples were caught.", "Add one number and one real example. Specifics are what people repeat afterwards.")
+            weakOpening -> Score(ScoreNames.PERSUASION, value, "You opened with a greeting or an introduction, not the idea.", "Start with the moment, the number or the question. Say who you are after that.")
+            reasons == 0 -> Score(ScoreNames.PERSUASION, value, "${count(m.evidence, "specific")}, but no \"because\".", "Link each claim to a reason. Use the word \"because\" at least twice.")
             audience == 0 -> Score(ScoreNames.PERSUASION, value, "Solid proof, but nothing spoke to the listener.", "Say \"you\". Put the listener inside the problem.")
-            value < 8 -> Score(ScoreNames.PERSUASION, value, "${count(m.evidence, "number or example", "numbers or examples")} backed it up.", "Add another number or example. One per main point is a good target.")
-            else -> Score(ScoreNames.PERSUASION, value, "${count(m.evidence, "number or example", "numbers or examples")} backed it up.")
+            value < 8 -> Score(ScoreNames.PERSUASION, value, proof, "Add another number or example. One per main point is a good target.")
+            else -> Score(ScoreNames.PERSUASION, value, proof)
         }
     }
 
     private fun delivery(take: Take, m: Metrics): Score {
         val speech = speechFrames(take.levels, take.words)
-        // Room noise alone never gets this far without words, or a clear gap between loud and quiet.
-        val heard = take.words.size >= MIN_WORDS || (take.levels.maxOrNull() ?: 0) - (take.levels.minOrNull() ?: 0) >= 20
-        if (speech.size < 10 * LEVELS_PER_SEC || !heard) return unheard(ScoreNames.DELIVERY)
+        if (speech.size < 10 * LEVELS_PER_SEC) return unheard(ScoreNames.DELIVERY)
         val minutes = speech.size / LEVELS_PER_SEC / 60f
-        val beatsPerMinute = m.beats / minutes
-        val points = 5f +
-            (m.vocalVariety?.let { it / 100f * 3f } ?: 1.5f) +
-            curve(beatsPerMinute, 0f to 0f, 2f to 2f, 14f to 2f, 24f to 0f) -
+        // A voice can move in pitch or in volume. A flat one does neither.
+        val melody = m.melody?.let { curve(it, 3f to 0f, 5f to 5f, 8f to 10f) * 10 }
+        val movement = listOfNotNull(m.vocalVariety, melody).let { if (it.isEmpty()) 50 else it.max() }
+        val points = 5f + movement / 100f * 3f +
+            curve(m.beats / minutes, 0f to 0f, 3f to 2f, 18f to 2f, 30f to 0f) -
+            (m.hesitations / minutes * .5f).coerceAtMost(4f) -
             (m.deadAir / minutes * 1.5f).coerceAtMost(4f)
-        val value = points.roundToInt().coerceIn(1, 10)
-        val longest = (m.longestPause * 10).roundToInt() / 10f
+        val punctuated = isPunctuated(take.words)
+        val scattered = punctuated && m.pauses >= 4 && m.beats * 2 < m.pauses
+        val breathless = m.pauses / minutes < 3f
+        val value = points.roundToInt().coerceIn(1, if (scattered) 7 else if (breathless || m.deadAir > 0) 8 else 10)
+        val planned = when {
+            !punctuated -> "${count(m.pauses, "pause")} gave your lines room."
+            m.beats == 0 -> "No pause came at the end of a thought."
+            m.beats < m.pauses -> "${m.beats} of your ${m.pauses} pauses came at the end of a thought."
+            m.beats == 1 -> "Your one pause came at the end of a thought."
+            else -> "All ${m.pauses} pauses came at the end of a thought."
+        }
+        val stuck = m.hesitations / minutes > 2f && m.hesitations > 1
         return when {
-            m.deadAir > 0 -> Score(ScoreNames.DELIVERY, value, "${count(m.deadAir, "long gap")}. The longest was $longest seconds.", "Know your next line before you finish this one. Keep pauses to a second or two.")
-            beatsPerMinute < 2f -> Score(ScoreNames.DELIVERY, value, "Almost no pauses.", "Stop for a full second after your most important line. Let it land.")
-            (m.vocalVariety ?: 50) < 25 -> Score(ScoreNames.DELIVERY, value, "Your volume barely changed.", "Pick three words that matter and hit them harder. Say one line almost quietly.")
-            else -> Score(ScoreNames.DELIVERY, value, "${count(m.beats, "well-placed pause")} gave it rhythm.")
+            stuck && m.deadAir > 0 -> Score(
+                ScoreNames.DELIVERY, value, "You got stuck ${m.hesitations} times, and the longest silence was ${seconds(m.longestPause)}.",
+                "Know your next line before you finish this one. If you lose it, stop quietly, breathe and go on.",
+            )
+            m.deadAir > 0 -> Score(ScoreNames.DELIVERY, value, "${count(m.deadAir, "long gap")}. The longest silence was ${seconds(m.longestPause)}.", "Know your next line before you finish this one. Keep pauses to a second or two.")
+            stuck -> Score(
+                ScoreNames.DELIVERY, value,
+                "You got stuck ${m.hesitations} times." + if (punctuated) " $planned" else "",
+                "A pause works after a full thought, not inside one. Finish the sentence, stop, and only start when you know the next line.",
+            )
+            breathless -> Score(ScoreNames.DELIVERY, value, if (m.pauses == 0) "No pause of half a second or more." else "Only ${count(m.pauses, "pause")} of half a second or more.", "Stop for a full second after your most important line. Let it land.")
+            movement < 25 -> Score(ScoreNames.DELIVERY, value, if (m.melody == null) "Your volume barely changed." else "Your voice stayed on nearly one note.", "Pick three words that matter and hit them harder. Say one line almost quietly.")
+            scattered -> Score(ScoreNames.DELIVERY, value, planned, "The rest fell in the middle of a sentence. Finish the sentence first, then let the silence work.")
+            value < 8 -> Score(ScoreNames.DELIVERY, value, planned, "Pick your two best lines and stop for a full second after each.")
+            else -> Score(ScoreNames.DELIVERY, value, planned)
         }
     }
 
@@ -241,6 +309,7 @@ object FeedbackEngine {
     private fun headline(overall: Int?, take: Take) = when {
         overall == null && take.levels.isEmpty() -> "Timed run. Turn on the mic to get scored."
         overall == null && take.words.isEmpty() -> "No speech came through."
+        overall == null && take.words.size >= MIN_WORDS -> "Too much was unclear to score this fairly."
         overall == null -> "Only ${count(take.words.size, "word")} came through. That's too few to score."
         overall >= 85 -> "Ready for the room."
         overall >= 70 -> "Strong. One thing to tighten."
@@ -248,6 +317,17 @@ object FeedbackEngine {
         overall >= 40 -> "A start. Go again while it's fresh."
         else -> "A rough first pass. Go again."
     }
+
+    private val listener = setOf("you", "your", "you're", "you'll", "yours", "imagine", "let's")
+
+    /** Cues that turn up in ordinary sentences too. */
+    private val everyday = setOf(
+        "because", "first", "should", "must", "but", "until", "once", "only", "already", "without", "different", "better", "people", "years", "case",
+        "start", "today", "talk", "call", "meet", "why", "pay", "lose", "lost", "wrong", "wanted", "remember", "during", "however", "therefore",
+        "although", "finally", "question", "price", "even if", "it was", "there was", "i was", "we were", "i am", "i'm", "we are", "we're", "this is",
+        "you can", "you will", "you'll", "i know", "you know", "do you", "have you", "you may", "you might", "in my", "at my", "would you", "let's",
+        "can i", "could we", "now i",
+    )
 
     private val weakOpenings = listOf("my name is", "good morning", "good afternoon", "good evening", "i'm going to talk", "i am going to talk", "today i will", "today i'm going", "i will be talking", "i want to talk about")
 
@@ -261,7 +341,10 @@ object FeedbackEngine {
     )
 
     private const val SHORT_DRILL = "Set a one-minute clock and don't stop talking until it ends, whatever comes out."
-    private const val DEAD_AIR = 2.5f
+    private const val REPEAT_DRILL = "Say each sentence in your head first, then aloud in one go. If you start over, do that sentence again."
+    private const val MIC_TIP = "Check the microphone. Keep it uncovered and within arm's reach, then speak up."
+    private const val MIC_DRILL = "Start a pitch and say one line. The bars at the bottom should jump when you speak."
+    private const val NOT_ENOUGH = "Not enough speech to measure."
 
     private fun count(n: Int, one: String, many: String = one + "s") = "$n ${if (n == 1) one else many}"
 

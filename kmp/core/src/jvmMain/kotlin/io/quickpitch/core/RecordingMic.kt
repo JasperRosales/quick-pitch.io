@@ -111,6 +111,7 @@ class RecordingMic(
         // Recognising comes in bursts, so it gets a thread of its own. Otherwise the levels on screen would stutter with it.
         val words = thread(name = "pitch-words") { recognise(sound, listener) }
         val meter = LevelMeter(SAMPLE_RATE) { level -> _heard.update { it.copy(levels = it.levels + level) } }
+        val volume = Volume(SAMPLE_RATE)
         val buffer = ShortArray(SAMPLE_RATE / 10)
         try {
             while (running) {
@@ -118,9 +119,10 @@ class RecordingMic(
                 if (count <= 0) break
                 // Keep draining while paused so old sound doesn't leak in on resume.
                 if (paused) continue
+                meter.accept(buffer, count, volume.gain)
+                volume.even(buffer, count)
                 recording?.write(buffer, count)
                 sound.put(buffer.copyOf(count))
-                meter.accept(buffer, count)
             }
         } finally {
             source.close()
@@ -132,25 +134,33 @@ class RecordingMic(
                 sound.put(END)
                 words.join()
             }
+            _heard.update { it.copy(levels = meter.evened()) }
         }
     }
 
     private fun recognise(sound: LinkedBlockingQueue<ShortArray>, listener: () -> Recogniser) {
         val recogniser = listener()
+        // This goes no further than the words do, so on a slow phone nothing looks unexplained.
+        val voice = VoiceMeter()
         try {
             while (true) {
                 val samples = sound.take()
                 if (samples === END) break
-                show(recogniser.accept(samples), recogniser.partial)
+                voice.accept(samples)
+                show(recogniser.accept(samples), recogniser.partial, voice)
             }
-            show(recogniser.finish(), "")
+            show(recogniser.finish(), "", voice)
+            _heard.update { it.copy(sounds = voice.sounds(it.words, finished = true), melody = voice.melody(it.words)) }
         } finally {
             recogniser.close()
         }
     }
 
-    private fun show(words: List<Word>, partial: String) {
-        if (words.isNotEmpty() || partial != _heard.value.partial) _heard.update { it.copy(words = if (words.isEmpty()) it.words else it.words + words, partial = partial) }
+    private fun show(words: List<Word>, partial: String, voice: VoiceMeter) {
+        if (words.isEmpty() && partial == _heard.value.partial) return
+        val all = if (words.isEmpty()) _heard.value.words else _heard.value.words + words
+        val sounds = if (words.isEmpty()) _heard.value.sounds else voice.sounds(all, finished = false)
+        _heard.update { it.copy(words = all, partial = partial, sounds = sounds) }
     }
 
     private companion object {

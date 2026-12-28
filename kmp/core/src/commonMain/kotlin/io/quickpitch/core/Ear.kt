@@ -22,7 +22,7 @@ class Ear(topic: String, script: String = "") {
         if (heard.words !== source) {
             source = heard.words
             val texts = fix(heard.words.map { it.text })
-            words = heard.words.mapIndexed { i, word -> if (texts[i] == word.text) word else word.copy(text = texts[i]) }
+            words = heard.words.mapIndexed { i, word -> if (texts[i] == word.text) word else word.copy(text = texts[i], unsure = false) }
         }
         if (heard.partial != phrase) {
             phrase = heard.partial

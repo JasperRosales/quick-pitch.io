@@ -124,8 +124,7 @@ import io.quickpitch.core.Mode
 import io.quickpitch.core.ScriptFollower
 import io.quickpitch.core.Section
 import io.quickpitch.core.clock
-import io.quickpitch.core.findFillers
-import io.quickpitch.core.normalize
+import io.quickpitch.core.Stumbles
 import io.quickpitch.core.recentPace
 import io.quickpitch.core.tokens
 import kotlin.math.ceil
@@ -372,7 +371,7 @@ private fun Timer(run: PitchRun, elapsed: State<Float>, style: TextStyle, color:
     RollingText(if (left < 0) "+${clock(-left)}" else clock(left), style, color)
 }
 
-/** Pace and fillers while live, or why nothing is being heard. The dot belongs in the bright stretch. */
+/** Pace, and every "uhh", filler and restart while live, or why nothing is being heard. The dot belongs in the bright stretch. */
 @Composable
 private fun Status(run: PitchRun, heard: State<Heard>, skin: Skin) {
     val pace by remember(run) { derivedStateOf { if (run.phase == Phase.Live && run.problem == null) recentPace(heard.value.words) else null } }
@@ -390,8 +389,8 @@ private fun Status(run: PitchRun, heard: State<Heard>, skin: Skin) {
                 pace == null -> "Listening"
                 else -> {
                     val advice = if (pace > 175) ", ease off" else if (pace < 105) ", pick it up" else ""
-                    val fillers = findFillers(words.map { normalize(it.text) }).counts.values.sum()
-                    "$pace words a minute$advice" + if (fillers > 0) ", $fillers filler${if (fillers == 1) "" else "s"}" else ""
+                    val slips = Stumbles(words, heard.value.sounds).slips.size
+                    "$pace words a minute$advice" + if (slips > 0) ", $slips slip${if (slips == 1) "" else "s"}" else ""
                 }
             }
         }

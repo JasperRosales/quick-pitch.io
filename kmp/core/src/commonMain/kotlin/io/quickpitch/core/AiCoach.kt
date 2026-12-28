@@ -33,7 +33,7 @@ object GeminiKey {
 class AiCoach(private val http: Http) {
     suspend fun review(session: Session, key: String): AiFeedback {
         val reply = send("generateContent", key, request(session))
-        return parse(reply.body) ?: throw CoachException("Gemini's answer couldn't be read. Try again.")
+        return parse(reply.body, session.take.words.map { normalize(it.text) }) ?: throw CoachException("Gemini's answer couldn't be read. Try again.")
     }
 
     /** Writes new topics for a kind of pitch, on a [subject] if there is one. Google sees the kind of pitch, the subject and a few of the app's own topics. */
@@ -69,21 +69,30 @@ class AiCoach(private val http: Http) {
         val categories = categories(mode)
         val metrics = session.feedback.metrics
         val prompt = buildString {
-            appendLine("You are an expert ${mode.name.lowercase()} pitch coach for students. Be encouraging but honest, and quote the speaker when it helps.")
-            appendLine("The transcript came from speech recognition. Ignore punctuation and odd single words. Where a word makes no sense, read it as the one that sounds like it, such as 'voting' for 'boating' or 'fund' for 'pond', and never blame the speaker for it.")
+            appendLine("You are an experienced ${mode.name.lowercase()} coach and competition judge writing feedback for one speaker. Be direct, fair and specific, the way you would be with a professional. Give reasons, not cheerleading.")
+            appendLine()
+            appendLine("Rules:")
+            appendLine("- You have only a transcript. You can't hear or see the speaker, so never comment on voice, tone, energy, accent, confidence or body language.")
+            appendLine("- Judge only what the transcript says. If something is missing, say it was missing. Never guess what the speaker meant to say.")
+            appendLine("- The transcript came from speech recognition. Ignore punctuation. Where a word makes no sense, read it as the one that sounds like it, such as 'voting' for 'boating', and never blame the speaker for it. Words in [brackets] were hard to hear, so don't quote them or rely on them.")
+            appendLine("- The app measured the numbers below. Use them as they are, and don't estimate others.")
             appendLine()
             appendLine("Topic: ${session.take.topic}")
             session.take.stance?.let { appendLine("Side argued: $it") }
-            appendLine("Time: ${clock(session.take.elapsedSec.roundToInt())} of ${clock(session.take.targetSec)}, ${metrics.wpm} words a minute, ${metrics.fillerTotal} filler words")
+            appendLine("Measured: ${clock(session.take.elapsedSec.roundToInt())} of ${clock(session.take.targetSec)} used, ${metrics.wpm} words a minute, ${metrics.fillerTotal} filler words or sounds, ${metrics.repeats} restarted phrases")
             appendLine("Expected parts: ${mode.sections.joinToString { it.name }}")
             appendLine()
-            appendLine("Score each category from 1 to 10 with 2 specific sentences of feedback: ${categories.joinToString()}.")
-            appendLine("Then write a short overall summary that ends with the single most useful change.")
+            appendLine("For each of these categories: ${categories.joinToString()}.")
+            appendLine("- quote: up to 15 words copied exactly from the transcript that best show why you judged it this way. Leave it empty if nothing fits.")
+            appendLine("- feedback: at most 2 sentences on what works or doesn't, and what that does to a listener.")
+            appendLine("- improve: 1 sentence with a concrete change, including words the speaker could use.")
+            appendLine("- score: 1 to 3 is missing or confusing, 4 to 5 is there but vague, 6 to 7 is solid with clear gaps, 8 to 9 is convincing, and 10 is rare. Most practice pitches land between 4 and 7.")
+            appendLine("Then write a summary of at most 3 sentences: the strongest point, the biggest weakness, and the one change to make first.")
             appendLine()
             appendLine("Transcript:")
-            append(session.take.words.joinToString(" ") { it.text })
+            append(session.take.words.joinToString(" ") { if (it.unsure) "[${it.text}]" else it.text })
         }
-        return ask(prompt, 0.7, schema(categories))
+        return ask(prompt, 0.3, schema(categories))
     }
 
     internal fun topicRequest(mode: Mode, subject: String): String {
@@ -133,10 +142,12 @@ class AiCoach(private val http: Http) {
                             put("type", "STRING")
                             putJsonArray("enum") { categories.forEach { add(it) } }
                         }
+                        for (part in listOf("quote", "feedback", "improve")) putJsonObject(part) { put("type", "STRING") }
                         putJsonObject("score") { put("type", "INTEGER") }
-                        putJsonObject("feedback") { put("type", "STRING") }
                     }
-                    putJsonArray("required") { add("category"); add("score"); add("feedback") }
+                    putJsonArray("required") { add("category"); add("feedback"); add("improve"); add("score") }
+                    // The evidence first, so the score follows from it.
+                    putJsonArray("propertyOrdering") { listOf("category", "quote", "feedback", "improve", "score").forEach { add(it) } }
                 }
             }
             putJsonObject("summary") { put("type", "STRING") }
@@ -144,7 +155,8 @@ class AiCoach(private val http: Http) {
         putJsonArray("required") { add("scores"); add("summary") }
     }
 
-    internal fun parse(body: String): AiFeedback? = runCatching {
+    /** Reads the answer and checks its quotes against [said], because a language model can make them up. */
+    internal fun parse(body: String, said: List<String>): AiFeedback? = runCatching {
         val text = text(body)
         val answer = json.parseToJsonElement(text.substring(text.indexOf('{'), text.lastIndexOf('}') + 1)).jsonObject
         val scores = (answer["scores"] as? JsonArray).orEmpty().mapNotNull { item ->
@@ -152,18 +164,38 @@ class AiCoach(private val http: Http) {
             Score(
                 name = score["category"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null,
                 value = score["score"]?.jsonPrimitive?.doubleOrNull?.roundToInt()?.coerceIn(1, 10),
-                finding = score["feedback"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                finding = honest(score["feedback"]?.jsonPrimitive?.contentOrNull.orEmpty(), said),
+                tip = score["improve"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                quote = score["quote"]?.jsonPrimitive?.contentOrNull.orEmpty().trim(' ', '"', '“', '”').takeIf { tokens(it).size > 1 && findPhrase(said, tokens(it)).isNotEmpty() }.orEmpty(),
             )
         }
-        AiFeedback(scores, answer["summary"]?.jsonPrimitive?.contentOrNull.orEmpty()).takeIf { scores.isNotEmpty() || it.summary.isNotBlank() }
+        AiFeedback(scores, honest(answer["summary"]?.jsonPrimitive?.contentOrNull.orEmpty(), said)).takeIf { scores.isNotEmpty() || it.summary.isNotBlank() }
     }.getOrNull()
 
+    /** Takes out every sentence that quotes something the speaker never said. */
+    private fun honest(text: String, said: List<String>): String {
+        var clean = text
+        for (quote in quoted.findAll(text)) {
+            val words = tokens(quote.groupValues[1])
+            if (words.size < 3 || findPhrase(said, words).isNotEmpty()) continue
+            val at = clean.indexOf(quote.value)
+            if (at < 0) continue
+            val from = sentenceEnd.findAll(clean).lastOrNull { it.range.last < at }?.let { it.range.last + 1 } ?: 0
+            val to = sentenceEnd.find(clean, at + quote.value.length - 2)?.let { it.range.last + 1 } ?: clean.length
+            clean = clean.removeRange(from, to)
+        }
+        return clean.trim()
+    }
+
+    private val quoted = Regex("[\"“]([^\"“”]+)[\"”]")
+    private val sentenceEnd = Regex("[.!?][\"”]?\\s+")
+
     private fun categories(mode: Mode): List<String> = when (mode.id) {
-        "debate" -> listOf("Clarity", "Argument", "Evidence", "Rebuttal", "Delivery")
-        "academic" -> listOf("Clarity", "Method", "Findings", "Significance", "Delivery")
-        "interview" -> listOf("Clarity", "Relevance", "Ownership", "Result", "Delivery")
-        "story" -> listOf("Clarity", "Emotion", "Detail", "Meaning", "Delivery")
-        else -> listOf("Clarity", "Persuasiveness", "Market Fit", "Feasibility", "Delivery")
+        "debate" -> listOf("Clarity", "Argument", "Evidence", "Rebuttal")
+        "academic" -> listOf("Clarity", "Method", "Findings", "Significance")
+        "interview" -> listOf("Clarity", "Relevance", "Ownership", "Result")
+        "story" -> listOf("Clarity", "Emotion", "Detail", "Meaning")
+        else -> listOf("Clarity", "Persuasiveness", "Market Fit", "Feasibility")
     }
 
     companion object {

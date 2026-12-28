@@ -93,6 +93,12 @@ class FeedbackEngineTest {
         val room = FeedbackEngine.review(Take("debate", "Topic", "For", 60, 58f, levels = List(580) { 20 + it % 3 }))
         assertNull(room.score(ScoreNames.DELIVERY).value)
 
+        // Turned up, a noisy room looks a lot like someone talking with long gaps.
+        val noisy = FeedbackEngine.review(Take("business", "Topic", null, 60, 58f, levels = List(580) { if (it / 45 % 2 == 0) 70 + it % 9 else it % 4 }))
+        assertTrue(noisy.scores.filter { it.name != ScoreNames.TIMING }.all { it.value == null })
+        assertEquals(emptyList(), noisy.metrics.slips)
+        assertTrue("microphone" in noisy.focus, noisy.focus)
+
         val few = FeedbackEngine.review(take("just a few words here"))
         assertNull(few.overall)
         assertTrue("5 words" in few.headline)

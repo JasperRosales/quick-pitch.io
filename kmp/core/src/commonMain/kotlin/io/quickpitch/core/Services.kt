@@ -16,6 +16,10 @@ data class Heard(
     /** The phrase being recognised right now. It may still change. */
     val partial: String = "",
     val levels: List<Int> = emptyList(),
+    /** Sounds that no word explains. */
+    val sounds: List<Sound> = emptyList(),
+    /** How far the voice moved, in semitones. Known once the microphone has closed. */
+    val melody: Float? = null,
 ) {
     val level: Int get() = levels.lastOrNull() ?: 0
 }

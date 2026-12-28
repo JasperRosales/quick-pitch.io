@@ -9,11 +9,11 @@ Practice pitching out loud and get feedback on every take. One codebase for Andr
 - **Topics to order.** With Gemini connected, it writes ten new topics for the mode you're in, about any subject you name.
 - **Seven modes.** Business, Debate, Elevator, Sales, Academic, Interview and Story. Each has its own topics, time limits, structure, scoring weights and follow-up questions.
 - **Your own material.** Import PowerPoint, Word, PDF, text or Markdown, or write a script in the app. Scripts become a teleprompter that follows your voice. Slides show your speaker notes and record how long you spent on each.
-- **On stage.** Countdown timer split into the parts of the pitch, pause and resume, live pace and filler count.
-- **Feedback every time.** Pace, clarity, structure, persuasion, delivery and timing, plus one thing to fix and a drill for it. Play the recording back from any word.
+- **On stage.** Countdown timer split into the parts of the pitch, pause and resume, live pace and slip count.
+- **Feedback every time.** Pace, clarity, structure, persuasion, delivery and timing, plus one thing to fix and a drill for it. Every "uhh", filler, restart and long silence is listed with its time, so you can tap it and hear it.
 - **History.** Every pitch, score and recording, with your trend over time.
 
-Speech recognition, scoring and storage all happen on the device. Gemini is optional and only used when you ask. For feedback it gets the transcript, and for new topics only the kind of pitch and the subject you type. With a free key, Google may use what you send to improve its products.
+Speech recognition, scoring and storage all happen on the device. Gemini is optional and only used when you ask. For feedback it gets the transcript, topic, timing and slip counts, and for new topics only the kind of pitch and the subject you type. With a free key, Google may use what you send to improve its products.
 
 ### Connecting Gemini
 
@@ -107,6 +107,17 @@ The app and its Google Play listing both link to [PRIVACY.md](../PRIVACY.md). Up
 
 Many accents say v like b, f like p, and th like t or d, so "voting" can come out as "boating" with any engine. `Ear.kt` in `core` puts such words right on every platform, using the topic, the script and a few clues. Its word lists, in `EarWords.kt`, were made from the [CMU Pronouncing Dictionary](https://github.com/cmusphinx/cmudict) and [wordfreq](https://github.com/rspeer/wordfreq).
 
+### How a pitch is judged
+
+Everything the feedback claims has to come from something measured, and says when it happened.
+
+- **Quiet voices are turned up** before the recogniser listens (`Volume` in `Voice.kt`). On 160 recordings of real speakers from [FLEURS](https://huggingface.co/datasets/google/fleurs), that took the Android engine from 13.8% to 9.7% wrong words.
+- **"Uhh" is found in the sound itself.** The recogniser drops most of them or turns them into words nobody said. `VoiceMeter` looks for a voice that holds still, following [Goto, Itou and Hayamizu (1999)](https://staff.aist.go.jp/m.goto/PAPER/SIGSLP9907.pdf), and for a voice where there are no words. It found 105 of 110 held sounds in altered recordings of real speakers. In 23 minutes of fluent speech it raised 9 false alarms.
+- **Pauses only earn credit at the end of a thought.** `Slips.kt` counts a pause next to an "uhh", inside a restart or after a word like "the" as getting stuck. A pause elsewhere in a sentence earns nothing and costs nothing.
+- **Restarts count, emphasis doesn't.** "It will, it will" is a slip. "Very, very" and "day after day" aren't.
+- **Doubt goes to the speaker.** A word the engine was only guessing at is faded in the transcript and never held against anyone. If more than a third are guesses, or almost nothing was heard, only the timing is scored.
+- **Gemini has to quote.** It gets the measured numbers and a fixed scoring scale, and it is told not to judge a voice it can't hear. The app removes any quote that isn't in the transcript.
+
 To add or change random topics, edit [`topics.md`](../topics.md) on `main`. That doesn't start a release. The app looks for a new list each time it starts, and when you come back to it after six hours. The topics in `Modes.kt` are for people who have never been online.
 
 To add a mode, add an entry to `core/src/commonMain/kotlin/io/quickpitch/core/Modes.kt`. Everything else picks it up. To give it its own look, add a colour to `skins`, an outfit in `outfitOf`, and a scene and small icon in `Scenes.kt`.
@@ -116,6 +127,9 @@ To add a mode, add an entry to `core/src/commonMain/kotlin/io/quickpitch/core/Mo
 - The speech model understands English only.
 - Structure is judged by listening for typical phrases, so an unusual wording can be missed.
 - Sound-alike words are only put right when the topic, the script or a clue points to the other one, so some still slip through.
-- The recogniser drops some "um"s, more of them outside Android, so treat the filler count as a minimum.
+- Short "uh"s, under about a third of a second, are mostly missed, and so are restarts that the recogniser garbles. Treat the slip count as a minimum.
+- Now and then a drawn-out word is taken for an "uhh". Tap its time to check.
+- The web version doesn't listen for "uhh"s or turn up quiet voices yet.
+- iPhone and desktop write no punctuation, so there the feedback says less about where pauses fell.
 - Slides show their text and notes, not their pictures.
 - Google Play takes an app bundle, not an APK. Build one with `./gradlew :androidApp:bundlePlayRelease`.

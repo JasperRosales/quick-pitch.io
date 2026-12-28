@@ -6,6 +6,8 @@ import io.quickpitch.core.Heard
 import io.quickpitch.core.LevelMeter
 import io.quickpitch.core.MicProblem
 import io.quickpitch.core.PitchMic
+import io.quickpitch.core.VoiceMeter
+import io.quickpitch.core.Volume
 import io.quickpitch.core.VoskJson
 import io.quickpitch.core.wavHeader
 import kotlin.concurrent.Volatile
@@ -127,24 +129,30 @@ class IosMic(
     private suspend fun listen(arriving: Channel<ShortArray>, recognizer: Recognizer, path: String?) {
         val recording = path?.let(::WavFile)
         val meter = LevelMeter(SAMPLE_RATE) { level -> _heard.update { it.copy(levels = it.levels + level) } }
+        val volume = Volume(SAMPLE_RATE)
+        val voice = VoiceMeter()
         try {
             for (chunk in arriving) {
                 if (chunk.isEmpty()) continue
+                meter.accept(chunk, chunk.size, volume.gain)
+                volume.even(chunk)
                 recording?.write(chunk)
-                meter.accept(chunk, chunk.size)
-                if (chunk.usePinned { recognizer.accept(it.addressOf(0), chunk.size) }) finish(recognizer.result())
+                voice.accept(chunk)
+                if (chunk.usePinned { recognizer.accept(it.addressOf(0), chunk.size) }) finish(recognizer.result(), voice)
                 else VoskJson.partial(recognizer.partialResult()).let { text -> if (text != _heard.value.partial) _heard.update { it.copy(partial = text) } }
             }
-            finish(recognizer.finalResult())
+            finish(recognizer.finalResult(), voice)
+            _heard.update { it.copy(levels = meter.evened(), sounds = voice.sounds(it.words, finished = true), melody = voice.melody(it.words)) }
         } finally {
             recognizer.close()
             recording?.close()
         }
     }
 
-    private fun finish(result: String) {
-        val words = VoskJson.words(result)
-        _heard.update { it.copy(words = it.words + words, partial = "") }
+    private fun finish(result: String, voice: VoiceMeter) {
+        val words = _heard.value.words + VoskJson.words(result)
+        val sounds = voice.sounds(words, finished = false)
+        _heard.update { it.copy(words = words, partial = "", sounds = sounds) }
     }
 }
 

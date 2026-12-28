@@ -71,7 +71,7 @@ private class SherpaRecogniser(private val recognizer: OnlineRecognizer) : Recog
             recognizer.decode(stream)
             chunks++
         }
-        return recognizer.getResult(stream).let { reader.read(it.tokens.asList(), it.timestamps, phraseStart) }
+        return recognizer.getResult(stream).let { reader.read(it.tokens.asList(), it.timestamps, phraseStart, it.ysProbs) }
     }
 
     override fun close() = stream.release()

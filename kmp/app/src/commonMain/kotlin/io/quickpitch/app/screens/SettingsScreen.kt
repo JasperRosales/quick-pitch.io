@@ -48,7 +48,7 @@ fun SettingsScreen(app: AppState) {
                 Segments(listOf(true, false), settings.keepAudio, { if (it) "Keep" else "Don't keep" }, track = Look.colors.paper) { value -> app.update { it.copy(keepAudio = value) } }
             }
             GeminiPanel(app)
-            Setting(Icons.Lock, "Privacy", "Speech is recognized on this device. Nothing is uploaded unless you ask Gemini. For an opinion it gets the transcript, topic and timing. For new topics it gets the kind of pitch and the subject you type. With a free Gemini key, Google may use what you send to improve its products." +
+            Setting(Icons.Lock, "Privacy", "Speech is recognized on this device. Nothing is uploaded unless you ask Gemini. For an opinion it gets the transcript, topic, timing and slip counts. For new topics it gets the kind of pitch and the subject you type. With a free Gemini key, Google may use what you send to improve its products." +
                 (if (app.updates.version != null) " The app also asks GitHub if there is a newer version, and says nothing about you." else "")) {
                 LineButton("Read the privacy policy", Modifier.fillMaxWidth(), fill = Look.colors.paper) { runCatching { browser.openUri("$PAGES/${if (app.updates.beta) "beta" else "main"}/PRIVACY.md") }.onFailure { app.notice = "Couldn't open your browser." } }
             }
