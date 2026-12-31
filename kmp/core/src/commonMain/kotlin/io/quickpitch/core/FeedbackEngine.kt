@@ -25,13 +25,15 @@ object FeedbackEngine {
         val metrics = measure(take, mode, words, stumbles, material).let { if (enough) it else it.copy(slips = emptyList()) }
         val why = if (some) "Too many words were unclear." else NOT_ENOUGH
 
-        val scores = listOf(
+        // Answers to questions follow no set outline and no clock, so a live Q&A isn't judged on either.
+        val talk = take.turns.isNotEmpty()
+        val scores = listOfNotNull(
             if (enough) pace(metrics) else unheard(ScoreNames.PACE, why),
             if (enough) clarity(metrics, stumbles.sure, take) else unheard(ScoreNames.CLARITY, why),
-            if (enough) structure(metrics, mode) else unheard(ScoreNames.STRUCTURE, why),
+            if (talk) null else if (enough) structure(metrics, mode) else unheard(ScoreNames.STRUCTURE, why),
             if (enough) persuasion(metrics, words, stumbles, mode) else unheard(ScoreNames.PERSUASION, why),
             if (enough) delivery(take, metrics) else unheard(ScoreNames.DELIVERY, why),
-            timing(take, metrics),
+            if (talk) null else timing(take, metrics),
             // Rounding must not call something perfect and give advice on it at once.
         ).map { if (it.value == 10 && it.tip.isNotEmpty()) it.copy(value = 9) else it }
         val measured = scores.filter { it.value != null }
@@ -41,7 +43,7 @@ object FeedbackEngine {
             // A brilliant 20 seconds is not a two-minute pitch, so missing the clock by a lot caps the score.
             // And listeners remember what went wrong, so one very weak part keeps a pitch from being called strong.
             val worst = measured.filter { it.name != ScoreNames.PACE && it.name != ScoreNames.TIMING }.minOf { it.value!! }
-            minOf(average, 50 + 5 * scores.last().value!!, 55 + 5 * worst)
+            minOf(average, if (talk) 100 else 50 + 5 * scores.last().value!!, 55 + 5 * worst)
         }
         // Someone who talked for half a minute said more than this, so the trouble is on the way in.
         val unheard = !enough && take.levels.isNotEmpty() && (some || words.isEmpty() || take.elapsedSec >= 30)
@@ -65,13 +67,14 @@ object FeedbackEngine {
     }
 
     private fun measure(take: Take, mode: Mode, words: List<String>, stumbles: Stumbles, material: Material?): Metrics {
-        val pauses = judgePauses(take.levels, take.words, stumbles)
+        val pauses = judgePauses(take.levels, take.words, stumbles, take.turns)
         val (hit, missed) = mode.sections.partition { covers(words, mode, it) }
         val coverage = material?.let { segmentCoverage(words, it) }.orEmpty()
         return Metrics(
             words = words.size,
-            wpm = wordsPerMinute(take.words, pauses.gaps),
-            pace = paceWindows(take.words),
+            wpm = wordsPerMinute(take.words, pauses.gaps + pauses.waits),
+            // The waiting between answers would look like slowing down.
+            pace = if (take.turns.isEmpty()) paceWindows(take.words) else emptyList(),
             fillers = stumbles.fillers,
             fillerIndices = stumbles.indices,
             slips = (stumbles.slips + pauses.slips).sortedBy { it.start },

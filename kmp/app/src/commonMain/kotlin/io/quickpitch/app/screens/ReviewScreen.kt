@@ -132,8 +132,9 @@ fun ReviewScreen(app: AppState, sessionId: String, fresh: Boolean) {
             if (feedback.metrics.slips.isNotEmpty()) Reveal(6, animate) { Slips(feedback.metrics.slips, playback) }
             if (feedback.metrics.pace.size >= 3) Reveal(7, animate) { Pace(feedback.metrics, animate) }
             materials.firstOrNull { it.id == session.materialId }?.let { Reveal(8, animate) { SlideTimes(session, it) } }
+            if (session.talk.isNotEmpty()) Reveal(8, animate) { TalkLines(session, Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
             if (session.take.words.isNotEmpty() || session.hasAudio) Reveal(9, animate) { Transcript(session, playback) }
-            Reveal(10, animate) { Questions(app, session) }
+            if (session.talk.isEmpty()) Reveal(10, animate) { Questions(app, session) }
             if (session.take.words.isNotEmpty()) Reveal(11, animate) { Coach(app, session, settings.geminiKey.isNotBlank()) }
             Spacer(Modifier.height(24.dp))
         }
@@ -534,7 +535,8 @@ private fun Coach(app: AppState, session: Session, hasKey: Boolean) {
         if (ai == null) {
             LineButton(if (waiting) "Gemini is reading" else "Ask Gemini for a second opinion", Modifier.fillMaxWidth()) { app.askCoach(session) }
             Text(
-                "Sends the transcript, topic, timing and slip counts to Google. The recording stays here.",
+                (if (session.talk.isEmpty()) "Sends the transcript, topic, timing and slip counts to Google." else "Sends the questions, your answers, the topic and slip counts to Google.") +
+                    " The recording stays here.",
                 Modifier.padding(top = 8.dp), style = Look.type.small, color = Look.colors.soft,
             )
         } else {

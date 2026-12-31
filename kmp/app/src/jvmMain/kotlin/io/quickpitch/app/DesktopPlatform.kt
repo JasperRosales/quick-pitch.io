@@ -40,6 +40,7 @@ fun desktopPlatform(folder: File): Platform {
         player = ClipPlayer(store),
         http = jvmHttp,
         readClipboard = { withContext(Dispatchers.IO) { runCatching { Toolkit.getDefaultToolkit().systemClipboard.getData(DataFlavor.stringFlavor) as? String }.getOrNull() } },
+        speaker = DesktopSpeaker(),
         formatDate = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) },
     )
 }

@@ -156,6 +156,37 @@ function wavHeader(chunks, rate) {
   return view.buffer
 }
 
+// ---- Voice ------------------------------------------------------------------------------------------
+
+let line = null // Chrome forgets an utterance nobody holds on to, and then never says that it ended.
+
+/** Some browsers only list their voices a moment after they're first asked. */
+async function englishVoice() {
+  if (!speechSynthesis.getVoices().length) await new Promise((resolve) => {
+    speechSynthesis.addEventListener('voiceschanged', resolve, { once: true })
+    setTimeout(resolve, 1000)
+  })
+  // The others send the text away to be read, and go silent without a connection.
+  return speechSynthesis.getVoices().find((voice) => voice.lang.startsWith('en') && voice.localService)
+}
+
+/** Resolves to true once the text has been said, or false if this browser has no voice for it. */
+export async function speak(text) {
+  if (!('speechSynthesis' in globalThis)) return false
+  const voice = await englishVoice()
+  if (!voice) return false
+  return new Promise((resolve) => {
+    line = new SpeechSynthesisUtterance(text)
+    line.voice = voice
+    line.lang = voice.lang
+    line.onend = () => resolve(true)
+    line.onerror = () => resolve(false)
+    speechSynthesis.cancel()
+    speechSynthesis.speak(line)
+  })
+}
+export const hush = () => { globalThis.speechSynthesis?.cancel() }
+
 // ---- Playback ---------------------------------------------------------------------------------------
 
 let audio = null

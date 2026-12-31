@@ -8,12 +8,13 @@ Practice pitching out loud and get feedback on every take. One codebase for Andr
 - **Topics that keep growing.** The app downloads its topic list from [`topics.md`](../topics.md), so new ones reach people without an update. Offline, it uses the last list it got.
 - **Topics to order.** With Gemini connected, it writes ten new topics for the mode you're in, about any subject you name.
 - **Seven modes.** Business, Debate, Elevator, Sales, Academic, Interview and Story. Each has its own topics, time limits, structure, scoring weights and follow-up questions.
+- **Live Q&A.** A spoken conversation with an investor, debate opponent, executive, customer, panelist, interviewer or listener. They ask out loud, notice when you have finished answering, and reply by themselves. It all works without a connection: the device listens, asks about what was missing from your answer, and speaks with an offline voice. If you have connected Gemini, you can choose it for closer follow-ups. Feedback covers all your answers.
 - **Your own material.** Import PowerPoint, Word, PDF, text or Markdown, or write a script in the app. Scripts become a teleprompter that follows your voice. Slides show your speaker notes and record how long you spent on each.
 - **On stage.** Countdown timer split into the parts of the pitch, pause and resume, live pace and slip count. The screen stays on for the whole pitch, and while you get ready or read your feedback, until you've been away for five minutes. (On a computer, its own sleep settings apply.)
 - **Feedback every time.** Pace, clarity, structure, persuasion, delivery and timing, plus one thing to fix and a drill for it. Every "uhh", filler, restart and long silence is listed with its time, so you can tap it and hear it.
 - **History.** Every pitch, score and recording, with your trend over time.
 
-Speech recognition, scoring and storage all happen on the device. Gemini is optional and only used when you ask. For feedback it gets the transcript, topic, timing and slip counts, and for new topics only the kind of pitch and the subject you type. With a free key, Google may use what you send to improve its products.
+Speech recognition, scoring and storage all happen on the device. Gemini is optional and only used when you ask. For feedback it gets the transcript, topic, timing and slip counts, in a live Q&A the topic and the words of the conversation, and for new topics only the kind of pitch and the subject you type. With a free key, Google may use what you send to improve its products.
 
 ### Connecting Gemini
 

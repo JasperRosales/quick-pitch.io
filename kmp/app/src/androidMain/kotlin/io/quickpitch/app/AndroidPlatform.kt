@@ -65,6 +65,7 @@ fun androidPlatform(context: Context, permission: PermissionGate, updater: Updat
         http = jvmHttp,
         readClipboard = { context.getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() },
         updater = updater,
+        speaker = AndroidSpeaker(context),
         formatDate = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it)) },
     )
 }

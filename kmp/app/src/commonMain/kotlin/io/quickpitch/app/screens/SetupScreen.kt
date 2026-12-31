@@ -157,7 +157,7 @@ fun SetupScreen(app: AppState, initialMode: String, initialMaterial: String?) {
 }
 
 @Composable
-private fun ModePicker(mode: Mode, onSelect: (Mode) -> Unit) {
+internal fun ModePicker(mode: Mode, onSelect: (Mode) -> Unit) {
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     // The mode you came with can start past the edge, so bring it to the middle.

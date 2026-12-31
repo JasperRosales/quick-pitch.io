@@ -83,7 +83,11 @@ fun PitchTab(app: AppState) {
             }
             Expand(app.updates.release != null && !app.updates.hidden) { UpdateBar(app, Modifier.widthIn(max = 600.dp).padding(start = 20.dp, end = 20.dp, bottom = 10.dp)) { app.updates.hide() } }
             if (wide) Wall(chosen, low) { chosen = it } else Deck(chosen) { chosen = it }
-            Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val liveQa = @Composable { modifier: Modifier -> LineButton("Live Q&A", modifier, Icons.Chat) { app.open(Screen.TalkSetup(chosen.takeIf { it != ANY } ?: settings.lastMode)) } }
+            // On a phone on its side, a second row of buttons would leave nothing of the posters.
+            if (!low) liveQa(Modifier.widthIn(max = 600.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(start = 20.dp, end = 20.dp, top = 14.dp))
+            Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(start = 20.dp, end = 20.dp, top = if (low) 14.dp else 10.dp, bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (low) liveQa(Modifier.weight(1f))
                 LineButton("My topic", Modifier.weight(1f)) {
                     app.open(Screen.Setup(chosen.takeIf { it != ANY } ?: settings.lastMode))
                 }

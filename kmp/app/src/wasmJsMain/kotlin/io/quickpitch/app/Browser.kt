@@ -16,6 +16,9 @@ external fun startMic(audioKey: String?, onLevel: (Double) -> Unit, onPartial: (
 external fun pauseMic(paused: Boolean)
 external fun stopMic(): Promise<JsAny?>
 
+external fun speak(text: String): Promise<JsBoolean>
+external fun hush()
+
 external fun loadAudio(key: String): Promise<JsBoolean>
 external fun playAudio()
 external fun pauseAudio()

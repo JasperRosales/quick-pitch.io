@@ -1,6 +1,6 @@
 # Quick Pitch privacy policy
 
-Last updated: 28 December 2026
+Last updated: 31 December 2026
 
 This policy covers the Quick Pitch app for Android, iPhone, desktop and web, made by the developer of [quick-pitch.io](https://github.com/JasperRosales/quick-pitch.io).
 
@@ -8,8 +8,8 @@ Quick Pitch has no accounts, no ads and no analytics. The developer doesn't rece
 
 ## What stays on your device
 
-- **Your voice.** The app uses the microphone only while you pitch. Speech is turned into text on your device. Recordings are saved in the app's own storage so you can listen back, and you can turn that off in Settings.
-- **Your pitches.** Transcripts, scores and history.
+- **Your voice.** The app uses the microphone only while you pitch or answer. Speech is turned into text on your device. Recordings are saved in the app's own storage so you can listen back, and you can turn that off in Settings.
+- **Your pitches.** Transcripts, conversations, scores and history.
 - **Your materials.** Scripts, slides and documents you import.
 - **Your settings.** This includes your Gemini key, if you add one.
 
@@ -21,6 +21,7 @@ Nothing about you or your pitches is sent unless you use Gemini, which is option
 
 - When you connect a Gemini key, the app sends that key to Google to check that it works.
 - When you tap **Ask Gemini for a second opinion**, the app sends Google the transcript of that pitch, its topic and mode, the side you argued in a debate, and your timing, pace, and how many filler words and restarts were counted. Your recording is never sent.
+- If you choose **Gemini** for the replies in a **Live Q&A**, the app sends Google the topic, the mode, the side you argue in a debate, and the words of the conversation so far, each time the partner is about to reply. Your recording is never sent. Otherwise your device works out the replies by itself and nothing is sent.
 - When you ask Gemini to write topics, the app sends Google the kind of pitch, the subject you typed, if any, and a few of the app's own topics as examples. Nothing from your pitches is sent.
 
 This goes straight from your device to Google over an encrypted connection, using your own key. Google handles it under the [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [Google's privacy policy](https://policies.google.com/privacy). With a free key, Google may use what you send to improve its products, and people may review it, so don't include anything confidential.

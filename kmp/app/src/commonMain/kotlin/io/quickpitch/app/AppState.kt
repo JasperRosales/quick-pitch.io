@@ -14,6 +14,7 @@ import io.quickpitch.core.Modes
 import io.quickpitch.core.OnlineTopics
 import io.quickpitch.core.Session
 import io.quickpitch.core.Settings
+import io.quickpitch.core.TalkPlan
 import io.quickpitch.core.TopicBag
 import io.quickpitch.core.imports.BadFileException
 import io.quickpitch.core.imports.Importer
@@ -47,10 +48,15 @@ sealed interface Screen {
     data class Quick(val modeId: String?) : Screen
     data class Setup(val modeId: String, val materialId: String? = null) : Screen
     data class Stage(val run: PitchRun) : Screen
+    data class TalkSetup(val modeId: String, val topic: String = "") : Screen
+    data class Talk(val run: TalkRun) : Screen
     data class Review(val sessionId: String, val fresh: Boolean) : Screen
     data class MaterialView(val id: String) : Screen
     data class Editor(val id: String?) : Screen
     data object Preferences : Screen
+
+    /** The house lights are down, so everything around the app is dark too. */
+    val onStage: Boolean get() = this is Stage || this is Talk
 }
 
 private const val OPENING_MS = 800L
@@ -67,7 +73,7 @@ class AppState(
     val library = Library(platform.store)
     val topics = TopicBag()
     private val onlineTopics = OnlineTopics(platform.http, platform.store, topics)
-    private val coach = AiCoach(platform.http)
+    internal val coach = AiCoach(platform.http)
     val gemini = GeminiLink(coach, platform.readClipboard, scope) { key -> update { it.copy(geminiKey = key) } }
 
     /** The installer covers the app, so it only opens by itself when nobody is in the middle of something. */
@@ -104,8 +110,8 @@ class AppState(
      * sleep cuts off the microphone. Around a pitch, while you think or read, it may sleep once you've walked away.
      */
     val awake: Boolean get() = when (screen) {
-        is Screen.Stage -> true
-        is Screen.Quick, is Screen.Setup, is Screen.Review -> listening || !idle
+        is Screen.Stage, is Screen.Talk -> true
+        is Screen.Quick, is Screen.Setup, is Screen.TalkSetup, is Screen.Review -> listening || !idle
         else -> false
     }
 
@@ -144,6 +150,9 @@ class AppState(
         // The result is a moment away, and leaving now would keep half of it.
         if (run?.phase == PitchRun.Phase.Saving) return
         run?.abandon()
+        val talk = (screen as? Screen.Talk)?.run
+        if (talk?.phase == TalkRun.Phase.Saving) return
+        talk?.abandon()
         drop()
     }
 
@@ -183,7 +192,13 @@ class AppState(
         if (replacing) replace(next) else open(next)
     }
 
+    /** Sits the speaker down for a live Q&A. The second half of a double tap finds one already going. */
+    fun talk(plan: TalkPlan) {
+        if (screen !is Screen.Talk) open(Screen.Talk(TalkRun(this, plan)))
+    }
+
     fun repeat(session: Session) {
+        if (session.talk.isNotEmpty()) return replace(Screen.TalkSetup(session.take.modeId, session.take.topic))
         val material = library.materials.value.firstOrNull { it.id == session.materialId }
         perform(Plan(session.take.modeId, session.take.topic, session.take.stance, session.take.targetSec, session.quick, material), replacing = true)
     }

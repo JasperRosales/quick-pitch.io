@@ -68,6 +68,8 @@ import io.quickpitch.app.screens.SettingsScreen
 import io.quickpitch.app.screens.SetupScreen
 import io.quickpitch.app.screens.SplashScreen
 import io.quickpitch.app.screens.StageScreen
+import io.quickpitch.app.screens.TalkScreen
+import io.quickpitch.app.screens.TalkSetupScreen
 import io.quickpitch.app.ui.Icon
 import io.quickpitch.app.ui.Icons
 import io.quickpitch.app.ui.LocalKeyboardInUse
@@ -188,6 +190,7 @@ private fun Modifier.ignoreTouch(): Modifier = pointerInput(Unit) {
 
 private fun key(screen: Screen): String = when (screen) {
     is Screen.Stage -> "Stage ${screen.run.hashCode()}"
+    is Screen.Talk -> "Talk ${screen.run.hashCode()}"
     else -> screen.toString()
 }
 
@@ -199,6 +202,8 @@ private fun Show(app: AppState, screen: Screen) {
         is Screen.Quick -> QuickScreen(app, screen.modeId)
         is Screen.Setup -> SetupScreen(app, screen.modeId, screen.materialId)
         is Screen.Stage -> StageScreen(app, screen.run)
+        is Screen.TalkSetup -> TalkSetupScreen(app, screen.modeId, screen.topic)
+        is Screen.Talk -> TalkScreen(app, screen.run)
         is Screen.Review -> ReviewScreen(app, screen.sessionId, screen.fresh)
         is Screen.MaterialView -> MaterialScreen(app, screen.id)
         is Screen.Editor -> EditorScreen(app, screen.id)

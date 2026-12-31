@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import io.quickpitch.core.AudioPlayer
 import io.quickpitch.core.Http
 import io.quickpitch.core.PitchMic
+import io.quickpitch.core.Speaker
 import io.quickpitch.core.Store
 
 /** What each target has to provide. Everything else is shared. */
@@ -16,6 +17,8 @@ class Platform(
     val readClipboard: suspend () -> String?,
     /** Null where something else keeps the app up to date, such as an app store or a browser. */
     val updater: Updater? = null,
+    /** The voice of the partner in a live Q&A. Without one, the questions are only shown. */
+    val speaker: Speaker = Speaker { false },
     /** A short date in the reader's own format. */
     val formatDate: (Long) -> String,
 )

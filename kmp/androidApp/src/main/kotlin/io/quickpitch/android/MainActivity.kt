@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings by app.state.library.settings.collectAsState()
             val screen = app.state.screen
-            val dark = screen is Screen.Stage || screen != Screen.Splash && if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
+            val dark = screen.onStage || screen != Screen.Splash && if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
             // Status bar icons must follow the app, not the system. The stage is always dark and the splash always light.
             LaunchedEffect(dark) {
                 val clear = android.graphics.Color.TRANSPARENT

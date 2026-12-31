@@ -12,9 +12,11 @@ import io.quickpitch.core.Http
 import io.quickpitch.core.HttpReply
 import io.quickpitch.core.MicProblem
 import io.quickpitch.core.PitchMic
+import io.quickpitch.core.Speaker
 import io.quickpitch.core.Store
 import io.quickpitch.core.VoskJson
 import kotlin.math.log10
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.await
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +28,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonObject
 import org.khronos.webgl.get
 
-fun webPlatform() = Platform(BrowserStore, BrowserMic, BrowserPlayer, browserHttp, { readClipboard().await<JsString?>()?.toString() }) { formatDate(it.toDouble()) }
+fun webPlatform() = Platform(BrowserStore, BrowserMic, BrowserPlayer, browserHttp, { readClipboard().await<JsString?>()?.toString() }, speaker = browserSpeaker) { formatDate(it.toDouble()) }
 
 /** Everything the app saves itself is JSON. Recordings are written on the JavaScript side. */
 private object BrowserStore : Store {
@@ -77,6 +79,15 @@ private object BrowserPlayer : AudioPlayer {
     override val position: Float get() = audioPosition().toFloat()
     override val playing: Boolean get() = audioPlaying()
     override fun release() = releaseAudio()
+}
+
+private val browserSpeaker = Speaker { text ->
+    try {
+        speak(text).await<JsBoolean>().toBoolean()
+    } catch (e: CancellationException) {
+        hush()
+        throw e
+    }
 }
 
 private val browserHttp = Http { url, headers, body ->

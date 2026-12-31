@@ -42,6 +42,18 @@ class AiCoach(private val http: Http) {
         return parseTopics(reply.body).ifEmpty { throw CoachException("Gemini didn't come up with anything usable. Try again.") }
     }
 
+    /** What the partner in a live Q&A says next. Google sees the topic and what was said so far. */
+    suspend fun converse(plan: TalkPlan, lines: List<Line>, key: String): String {
+        val reply = send("generateContent", key, ask(talkPrompt(plan, lines), 0.8, buildJsonObject { put("type", "STRING") }))
+        return parseLine(reply.body) ?: throw CoachException("Gemini's answer couldn't be read.")
+    }
+
+    internal fun parseLine(body: String): String? = runCatching {
+        val text = text(body).trim()
+        val line = runCatching { json.parseToJsonElement(text).jsonPrimitive.contentOrNull }.getOrNull() ?: text
+        line.replace(Regex("[*_#`\\s]+"), " ").trim(' ', '"').takeIf { it.any(Char::isLetter) && it.length <= LONGEST_LINE }
+    }.getOrNull()
+
     /** Makes sure Google accepts a key. Counting tokens is free, so this uses up none of the speaker's answers. */
     suspend fun check(key: String) {
         send("countTokens", key, """{"contents":[{"parts":[{"text":"Hello"}]}]}""")
@@ -79,8 +91,10 @@ class AiCoach(private val http: Http) {
             appendLine()
             appendLine("Topic: ${session.take.topic}")
             session.take.stance?.let { appendLine("Side argued: $it") }
-            appendLine("Measured: ${clock(session.take.elapsedSec.roundToInt())} of ${clock(session.take.targetSec)} used, ${metrics.wpm} words a minute, ${metrics.fillerTotal} filler words or sounds, ${metrics.repeats} restarted phrases")
-            appendLine("Expected parts: ${mode.sections.joinToString { it.name }}")
+            val used = clock(session.take.elapsedSec.roundToInt()) + if (session.talk.isEmpty()) " of ${clock(session.take.targetSec)} used" else " of answers"
+            appendLine("Measured: $used, ${metrics.wpm} words a minute, ${metrics.fillerTotal} filler words or sounds, ${metrics.repeats} restarted phrases")
+            if (session.talk.isEmpty()) appendLine("Expected parts: ${mode.sections.joinToString { it.name }}")
+            else appendLine("This was a live Q&A, so judge how well each question was answered. The transcript has only the speaker's words. The questions were, in order: ${session.talk.filter { it.partner }.joinToString(" / ") { it.text }}")
             appendLine()
             appendLine("For each of these categories: ${categories.joinToString()}.")
             appendLine("- quote: up to 15 words copied exactly from the transcript that best show why you judged it this way. Leave it empty if nothing fits.")
@@ -201,6 +215,7 @@ class AiCoach(private val http: Http) {
     companion object {
         /** The longest subject someone can ask for topics about. */
         const val LONGEST_SUBJECT = 80
+        private const val LONGEST_LINE = 600
         private const val TOPICS = 10
         private const val MOST_TOPICS = 20
         private const val MODEL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest"

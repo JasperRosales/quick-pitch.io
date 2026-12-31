@@ -53,7 +53,7 @@ fun quickPitch(speech: SpeechEngine, clip: String?, version: String?, onDark: (B
         val settings by app.library.settings.collectAsState()
         val screen = app.screen
         // The stage is always dark and the splash always light.
-        val dark = screen is Screen.Stage || screen != Screen.Splash && if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
+        val dark = screen.onStage || screen != Screen.Splash && if (settings.theme == Theme.System) isSystemInDarkTheme() else settings.theme == Theme.Dark
         LaunchedEffect(dark) { onDark(dark) }
         App(app)
     }
@@ -72,6 +72,7 @@ private fun iosPlatform(speech: SpeechEngine, clip: String?, version: String?): 
         http = urlSession,
         readClipboard = Clipboard()::read,
         updater = version?.let(::ByHand),
+        speaker = IosSpeaker(),
         formatDate = { dates.stringFromDate(NSDate.dateWithTimeIntervalSince1970(it / 1000.0)) },
     )
 }

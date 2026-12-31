@@ -66,6 +66,8 @@ data class Take(
     val sounds: List<Sound> = emptyList(),
     /** Semitones between the low and high notes of the voice, or null without enough of it. */
     val melody: Float? = null,
+    /** Seconds of recording at which each answer in a live Q&A ended. Empty for a pitch. */
+    val turns: List<Float> = emptyList(),
 )
 
 const val LEVELS_PER_SEC = 10
@@ -81,6 +83,8 @@ data class Session(
     val materialTitle: String? = null,
     val hasAudio: Boolean = false,
     val ai: AiFeedback? = null,
+    /** Everything both sides said, when this was a live Q&A. */
+    val talk: List<Line> = emptyList(),
 )
 
 @Serializable

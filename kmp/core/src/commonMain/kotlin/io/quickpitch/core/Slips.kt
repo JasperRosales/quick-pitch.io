@@ -94,10 +94,13 @@ class Pauses(
     val longest: Float,
     val gaps: List<Silence>,
     val slips: List<Slip>,
+    /** The quiet between two answers in a live Q&A, when the speaker had finished or was thinking about a question. */
+    val waits: List<Silence> = emptyList(),
 )
 
-fun judgePauses(levels: List<Int>, words: List<Word>, stumbles: Stumbles): Pauses {
-    val silences = findSilences(levels, words, SHORTEST_PAUSE)
+/** [turns] are the moments an answer ended. The silence around each one is how a conversation works, not a slip. */
+fun judgePauses(levels: List<Int>, words: List<Word>, stumbles: Stumbles, turns: List<Float> = emptyList()): Pauses {
+    val (waits, silences) = findSilences(levels, words, SHORTEST_PAUSE).partition { quiet -> turns.any { it in quiet.start - .3f..quiet.start + quiet.length + .3f } }
     val punctuated = isPunctuated(words)
     val sounds = stumbles.slips.filter { it.kind == SlipKind.Sound }
     val repeats = stumbles.slips.filter { it.kind == SlipKind.Repeat }
@@ -136,7 +139,7 @@ fun judgePauses(levels: List<Int>, words: List<Word>, stumbles: Stumbles): Pause
         if (start > until + .7f) moments++
         until = maxOf(until, end)
     }
-    return Pauses(planned, moments, silences.size, silences.maxOfOrNull { it.length } ?: 0f, gaps, slips)
+    return Pauses(planned, moments, silences.size, silences.maxOfOrNull { it.length } ?: 0f, gaps, slips, waits)
 }
 
 private const val SHORTEST_PAUSE = .5f

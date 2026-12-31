@@ -293,7 +293,7 @@ private fun Live(run: PitchRun, elapsed: State<Float>, heard: State<Heard>, skin
     } }
 }
 
-private fun loudness(heard: Heard): Float = heard.levels.lastOrNull()?.let { ((it - 25) / 65f).coerceIn(0f, 1f) } ?: 0f
+internal fun loudness(heard: Heard): Float = heard.levels.lastOrNull()?.let { ((it - 25) / 65f).coerceIn(0f, 1f) } ?: 0f
 
 /** Spout holds your remaining time, keeps up with your voice, dozes when you pause and frets near the end. */
 @Composable
